@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /area-profissional
+Disallow: /minha-conta
+Disallow: /admin

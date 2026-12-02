@@ -1,0 +1,88 @@
+import type { PriceType, ProfessionalStatus, Service } from './types';
+
+export const onlyDigits = (v: string) => v.replace(/\D/g, '');
+
+export function maskCpf(v: string) {
+  const d = onlyDigits(v).slice(0, 11);
+  return d
+    .replace(/^(\d{3})(\d)/, '$1.$2')
+    .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+}
+
+export function maskCep(v: string) {
+  const d = onlyDigits(v).slice(0, 8);
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+}
+
+export function maskPhone(v: string) {
+  const d = onlyDigits(v).slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+export function isValidCpf(v: string) {
+  const cpf = onlyDigits(v);
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const dv = (len: number) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(cpf[i]) * (len + 1 - i);
+    const r = (sum * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return dv(9) === Number(cpf[9]) && dv(10) === Number(cpf[10]);
+}
+
+export const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+export const isStrongPassword = (v: string) => /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/.test(v);
+
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+export const money = (cents: number) => brl.format(cents / 100);
+
+/** "150,00" → 15000 */
+export function parseMoney(v: string): number | null {
+  const clean = v.replace(/[^\d,.]/g, '').replace(/\./g, '').replace(',', '.');
+  if (!clean) return null;
+  const n = Math.round(Number(clean) * 100);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export function centsToInput(cents: number | null | undefined) {
+  if (!cents) return '';
+  return (cents / 100).toFixed(2).replace('.', ',');
+}
+
+export const PRICE_TYPE_LABEL: Record<PriceType, string> = {
+  FIXED: 'Preço fixo',
+  HOURLY: 'Por hora',
+  ON_QUOTE: 'Orçamento sob consulta',
+};
+
+export function priceLabel(s: Pick<Service, 'priceType' | 'priceCents'>) {
+  if (s.priceType === 'ON_QUOTE' || !s.priceCents) return 'Sob consulta';
+  return s.priceType === 'HOURLY' ? `${money(s.priceCents)}/hora` : money(s.priceCents);
+}
+
+export const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+export const WEEKDAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+export const STATUS_LABEL: Record<ProfessionalStatus, string> = {
+  PENDING_APPROVAL: 'Em análise',
+  APPROVED: 'Aprovado',
+  REJECTED: 'Reprovado',
+  SUSPENDED: 'Suspenso',
+  DEACTIVATED: 'Desativado',
+};
+
+export const rating = (v: string | number) => Number(v || 0);
+
+export function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}

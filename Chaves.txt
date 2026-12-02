@@ -1,0 +1,4 @@
+SUPABASE_URL=https://tpwsuakhaunzkyvhskcv.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_FPCZ-1SplNdOuQgFNtSbaA_9hC1chVd
+SUPABASE_SECRET_KEY=sb_secret_FPyToCawQmVP1YyVoNK5Dw_er8n5Xqt
+SUPABASE_JWKS_URL=https://tpwsuakhaunzkyvhskcv.supabase.co/auth/v1/.well-known/jwks.json

@@ -1,0 +1,68 @@
+# Blueprint do Render para a API do Serviço Feito.
+# No Render: New → Blueprint → escolha este repositório. Ele lê este arquivo.
+# Os valores marcados com "sync: false" são pedidos na tela (segredos não ficam no Git).
+
+services:
+  - type: web
+    name: servico-feito-api
+    runtime: node
+    # Mesma região do banco no Supabase (us-east-1 / N. Virginia) — evita lentidão entre API e banco.
+    region: virginia
+    # O plano gratuito "dorme" após 15 min sem uso (a 1ª requisição demora ~1 min) e não é indicado para produção.
+    plan: starter
+    rootDir: apps/api
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    # Aplica migrações e restrições do banco antes de cada nova versão entrar no ar
+    preDeployCommand: npm run db:deploy
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: DATA_ENCRYPTION_KEY
+        sync: false
+      - key: DATA_HASH_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: WEB_URL
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: STORAGE_DRIVER
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: servico-feito
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_SECURE
+        value: "true"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: AUTO_ACTIVATE_NEW_CITIES
+        value: "true"
+      - key: SEED_DEMO_DATA
+        value: "false"
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
