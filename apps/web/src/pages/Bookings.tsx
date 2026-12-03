@@ -386,6 +386,14 @@ export function BookingDetailPage({ id }: { id: string }) {
             </Link>
           )}
         </div>
+        <WhatsAppContact
+          number={other.whatsapp ?? other.phone ?? null}
+          otherName={other.name}
+          isPro={isPro}
+          code={b.code}
+          title={b.service?.title ?? 'pedido de orçamento'}
+          waiting={s === 'AWAITING_RESPONSE'}
+        />
         <dl className="details">
           <dt>Pedido</dt>
           <dd className="pre-line">{b.description}</dd>
@@ -599,4 +607,33 @@ function nextStepText(s: Booking['status'], isPro: boolean): string | null {
       COMPLETED: 'Serviço concluído.',
     } as Partial<Record<Booking['status'], string>>
   )[s] ?? null;
+}
+
+/** Botão que abre a conversa no WhatsApp com o número do cadastro da outra parte. */
+function WhatsAppContact({ number, otherName, isPro, code, title, waiting }: { number: string | null; otherName: string; isPro: boolean; code: string; title: string; waiting: boolean }) {
+  const digits = (number ?? '').replace(/\D/g, '');
+  if (digits.length < 10) {
+    if (!waiting) return null;
+    return (
+      <p className="muted small">
+        {isPro
+          ? 'O botão de WhatsApp do cliente aparece assim que você aceitar o pedido.'
+          : 'O botão de WhatsApp do profissional aparece assim que ele aceitar o pedido.'}
+      </p>
+    );
+  }
+  const full = digits.startsWith('55') && digits.length > 11 ? digits : `55${digits}`;
+  const first = otherName.split(' ')[0];
+  const text = isPro
+    ? `Olá, ${first}! Sou o profissional do Serviço Feito e estou falando sobre o seu pedido ${code} (${title}).`
+    : `Olá, ${first}! Vi seu perfil no Serviço Feito e estou falando sobre o pedido ${code} (${title}).`;
+  const href = `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
+  return (
+    <a className="btn btn-whatsapp" href={href} target="_blank" rel="noopener noreferrer">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+        <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z" />
+      </svg>
+      Conversar com {first} no WhatsApp
+    </a>
+  );
 }
