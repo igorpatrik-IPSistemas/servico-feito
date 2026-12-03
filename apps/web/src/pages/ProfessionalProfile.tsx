@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Avatar, Badge, EmptyState, Modal, Spinner, Stars } from '../components/ui';
 import { api } from '../lib/api';
 import { formatDate, priceLabel, rating, WEEKDAYS } from '../lib/format';
 import { useDocumentTitle, useFetch } from '../lib/hooks';
 import { useAuth } from '../lib/auth';
 import { Link } from '../lib/router';
-import type { PortfolioItem, PublicProfessional, Slot } from '../lib/types';
+import type { Paginated, PortfolioItem, PublicProfessional, PublicReview, Slot } from '../lib/types';
 
 export function AvailabilityTable({ slots }: { slots: Slot[] }) {
   if (!slots.length) return <p className="muted">Horários a combinar.</p>;
@@ -23,6 +23,59 @@ export function AvailabilityTable({ slots }: { slots: Slot[] }) {
         })}
       </tbody>
     </table>
+  );
+}
+
+function ReviewsList({ slug }: { slug: string }) {
+  const [items, setItems] = useState<PublicReview[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    api
+      .get<Paginated<PublicReview>>(`/professionals/${encodeURIComponent(slug)}/reviews?page=${page}&pageSize=5`, false)
+      .then((r) => {
+        if (cancelled) return;
+        setItems((prev) => (page === 1 ? r.items : [...prev, ...r.items]));
+        setTotalPages(r.totalPages);
+      })
+      .catch((e) => !cancelled && setError((e as Error).message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, page]);
+
+  return (
+    <div className="reviews">
+      {error && <p className="error-text small">{error}</p>}
+      {items.map((r) => (
+        <article key={r.id} className="review">
+          <div className="review-head">
+            <Avatar name={r.customerName} url={r.customerAvatarUrl} size={36} />
+            <div>
+              <b>{r.customerName}</b>
+              <div className="muted small">
+                {formatDate(r.createdAt)}
+                {r.serviceTitle ? ` · ${r.serviceTitle}` : ''}
+              </div>
+            </div>
+            <Stars value={r.rating} size="sm" />
+          </div>
+          {r.comment && <p className="pre-line">{r.comment}</p>}
+        </article>
+      ))}
+      {loading && <p className="muted small">Carregando avaliações…</p>}
+      {!loading && page < totalPages && (
+        <button className="link-btn" onClick={() => setPage(page + 1)}>
+          Ver mais avaliações
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -134,7 +187,10 @@ export default function ProfessionalProfile({ slug }: { slug: string }) {
             {p.ratingCount === 0 ? (
               <p className="muted">Este profissional ainda não recebeu avaliações. Só clientes que contrataram pelo Serviço Feito podem avaliar.</p>
             ) : (
-              <Stars value={rating(p.ratingAvg)} count={p.ratingCount} size="lg" />
+              <>
+                <Stars value={rating(p.ratingAvg)} count={p.ratingCount} size="lg" />
+                <ReviewsList slug={p.slug} />
+              </>
             )}
           </section>
         </div>

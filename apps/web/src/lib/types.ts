@@ -197,6 +197,16 @@ export interface Booking {
   };
   customer: { id: string; user: BookingPerson };
   professional: { id: string; slug: string; profession: string; user: BookingPerson };
-  review: { id: string; rating: number } | null;
+  review: { id: string; rating: number; comment: string | null; createdAt: string } | null;
   history?: { id: string; fromStatus: BookingStatus | null; toStatus: BookingStatus; note: string | null; createdAt: string; changedBy: { name: string; role: UserRole } | null }[];
+}
+
+export interface PublicReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  customerName: string;
+  customerAvatarUrl: string | null;
+  serviceTitle: string | null;
 }

@@ -1624,6 +1624,62 @@ fieldset {
   width: 100%;
 }
 
+/* ---------- Avaliações ---------- */
+.star-input {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.star-btn {
+  font-family: inherit;
+  border: 0;
+  background: none;
+  font-size: 2.3rem;
+  line-height: 1;
+  color: var(--gray-300);
+  cursor: pointer;
+  padding: 2px 3px;
+  transition: transform 0.1s;
+}
+.star-btn.on {
+  color: var(--star);
+}
+.star-btn:hover {
+  transform: scale(1.12);
+}
+.star-input-label {
+  font-weight: 600;
+  color: var(--gray-700);
+  min-width: 90px;
+}
+.review-card {
+  border-color: #fde68a;
+  background: #fffdf5;
+}
+.review-comment {
+  font-size: 1.05rem;
+}
+.reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.review {
+  border-top: 1px solid var(--gray-100);
+  padding: 14px 0 4px;
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.review-head > .stars {
+  margin-left: auto;
+}
+
 /* ---------- Responsivo ---------- */
 @media (max-width: 960px) {
   .profile-layout {

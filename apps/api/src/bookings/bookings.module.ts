@@ -106,6 +106,20 @@ export class NoteDto {
   note?: string;
 }
 
+export class CreateReviewDto {
+  @Type(() => Number)
+  @IsInt({ message: 'Escolha de 1 a 5 estrelas.' })
+  @Min(1, { message: 'Escolha de 1 a 5 estrelas.' })
+  @Max(5, { message: 'Escolha de 1 a 5 estrelas.' })
+  rating: number;
+
+  @IsOptional()
+  @Trim()
+  @IsString()
+  @MaxLength(1000, { message: 'O comentário pode ter até 1000 caracteres.' })
+  comment?: string;
+}
+
 export class BookingsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(BookingStatus)
@@ -158,6 +172,19 @@ const STATUS_PT: Record<BookingStatus, string> = {
   CANCELLED: 'cancelado',
 };
 
+/** Recalcula média e quantidade de avaliações visíveis do profissional. */
+export async function recomputeRating(tx: Tx, professionalId: string) {
+  const agg = await tx.review.aggregate({
+    where: { professionalId, status: 'VISIBLE' },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  await tx.professional.update({
+    where: { id: professionalId },
+    data: { ratingAvg: Math.round((agg._avg.rating ?? 0) * 100) / 100, ratingCount: agg._count._all },
+  });
+}
+
 /** Endereço completo e contato só aparecem para o profissional depois que ele aceita. */
 const REVEAL_TO_PROFESSIONAL: BookingStatus[] = [S.ACCEPTED, S.SCHEDULED, S.IN_PROGRESS, S.AWAITING_CUSTOMER_CONFIRMATION, S.COMPLETED];
 
@@ -170,7 +197,7 @@ const bookingInclude = {
   professional: {
     select: { id: true, slug: true, profession: true, user: { select: { id: true, name: true, avatarUrl: true, phone: true, whatsapp: true } } },
   },
-  review: { select: { id: true, rating: true } },
+  review: { select: { id: true, rating: true, comment: true, createdAt: true } },
 } satisfies Prisma.BookingInclude;
 
 type BookingFull = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
@@ -356,6 +383,47 @@ export class BookingsService {
     return this.get(user, id);
   }
 
+  /**
+   * Avaliação (seção 7): só o cliente que contratou, só serviço concluído,
+   * uma avaliação por contratação. O profissional não edita nem exclui.
+   */
+  async review(user: AuthUser, id: string, dto: CreateReviewDto, meta: RequestMeta) {
+    const booking = await this.prisma.booking.findFirst({
+      where: { id, customerId: user.customerId! },
+      select: { id: true, code: true, status: true, professionalId: true, review: { select: { id: true } }, professional: { select: { user: { select: { id: true, name: true, email: true } } } } },
+    });
+    if (!booking) throw new NotFoundException('Contratação não encontrada.');
+    if (booking.status !== S.COMPLETED) throw new ConflictException('Só é possível avaliar depois de confirmar que o serviço foi concluído.');
+    if (booking.review) throw new ConflictException('Esta contratação já foi avaliada.');
+
+    await this.prisma.$transaction(async (tx) => {
+      const review = await tx.review.create({
+        data: { bookingId: id, customerId: user.customerId!, professionalId: booking.professionalId, rating: dto.rating, comment: dto.comment || null },
+      });
+      await recomputeRating(tx, booking.professionalId);
+      await this.notifications.create(
+        booking.professional.user.id,
+        NotificationType.NEW_REVIEW,
+        'Nova avaliação recebida',
+        `${user.name} deu ${dto.rating} ${dto.rating === 1 ? 'estrela' : 'estrelas'} (${booking.code}).`,
+        { bookingId: id, reviewId: review.id },
+        tx,
+      );
+      await this.audit.log(
+        { actorId: user.id, actorRole: user.role, action: 'REVIEW_CREATED', entityType: 'Review', entityId: review.id, after: { rating: dto.rating, bookingId: id }, meta },
+        tx,
+      );
+    });
+
+    void this.mail.sendStatusNotice(
+      booking.professional.user.email,
+      booking.professional.user.name,
+      'Nova avaliação recebida',
+      `${user.name} avaliou o serviço ${booking.code} com ${dto.rating} de 5 estrelas.`,
+    );
+    return this.get(user, id);
+  }
+
   // ---- Auxiliares ----
 
   private ownerFilter(user: AuthUser): Prisma.BookingWhereInput {
@@ -467,6 +535,13 @@ export class BookingsController {
   @Post(':id/confirm')
   confirm(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: NoteDto, @ReqMeta() m: RequestMeta) {
     return this.bookings.transition(u, id, 'confirm', dto, m);
+  }
+
+  /** Cliente avalia o profissional depois de confirmar a conclusão */
+  @Roles(UserRole.CUSTOMER)
+  @Post(':id/review')
+  review(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateReviewDto, @ReqMeta() m: RequestMeta) {
+    return this.bookings.review(u, id, dto, m);
   }
 
   @Roles(UserRole.CUSTOMER, UserRole.PROFESSIONAL)

@@ -50,6 +50,44 @@ export class ProfessionalsService {
     return professional;
   }
 
+  /** Avaliações visíveis no perfil público. Do cliente, só o primeiro nome e a inicial do sobrenome. */
+  async getPublicReviews(slug: string, page: number, pageSize: number) {
+    const professional = await this.prisma.professional.findFirst({
+      where: { slug, status: ProfessionalStatus.APPROVED, user: { status: UserStatus.ACTIVE, deletedAt: null } },
+      select: { id: true },
+    });
+    if (!professional) throw new NotFoundException('Profissional não encontrado.');
+    const where = { professionalId: professional.id, status: 'VISIBLE' as const };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.review.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          rating: true,
+          comment: true,
+          createdAt: true,
+          customer: { select: { user: { select: { name: true, avatarUrl: true } } } },
+          booking: { select: { service: { select: { title: true } } } },
+        },
+      }),
+      this.prisma.review.count({ where }),
+    ]);
+    return {
+      items: items.map((r) => {
+        const parts = r.customer.user.name.trim().split(/\s+/);
+        const shortName = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
+        return { id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt, customerName: shortName, customerAvatarUrl: r.customer.user.avatarUrl, serviceTitle: r.booking.service?.title ?? null };
+      }),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
+  }
+
   // ---------------------------------------------------------------------------
   // Área do profissional
   // ---------------------------------------------------------------------------

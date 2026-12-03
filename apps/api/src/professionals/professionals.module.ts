@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -24,6 +25,7 @@ import {
   Roles,
 } from '../common/decorators';
 import { AddressInputDto, UpdateAddressDto } from '../common/dto/address.dto';
+import { PaginationQueryDto } from '../common/dto/pagination.dto';
 import { AuthUser, RequestMeta } from '../common/types/auth-user';
 import { IncomingFile } from '../storage/storage.service';
 import { UPLOAD_LIMIT } from '../storage/upload-limit';
@@ -178,6 +180,11 @@ export class PublicProfessionalsController {
   @Get(':slug')
   profile(@Param('slug') slug: string) {
     return this.professionals.getPublicProfile(slug);
+  }
+
+  @Get(':slug/reviews')
+  reviews(@Param('slug') slug: string, @Query() query: PaginationQueryDto) {
+    return this.professionals.getPublicReviews(slug, query.page, Math.min(query.pageSize, 20));
   }
 }
 

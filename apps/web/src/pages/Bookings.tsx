@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AddressFields, emptyAddress, toAddressPayload, validateAddress, type AddressForm } from '../components/pickers';
-import { Alert, Avatar, Badge, Button, EmptyState, InputField, Modal, Pagination, Spinner, Stars, TextareaField, Toggle } from '../components/ui';
+import { Alert, Avatar, Badge, Button, EmptyState, InputField, Modal, Pagination, Spinner, StarInput, Stars, TextareaField, Toggle } from '../components/ui';
 import { api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { BOOKING_STATUS, formatDate, formatDateTime, maskCep, maskPhone, money, parseMoney, priceLabel, rating, toLocalInput } from '../lib/format';
@@ -252,7 +252,7 @@ export function BookingsList({ role }: { role: 'CUSTOMER' | 'PROFESSIONAL' }) {
                 {b.scheduledFor ? `agendado para ${formatDateTime(b.scheduledFor)}` : b.preferredDate ? `preferência: ${formatDateTime(b.preferredDate)}` : 'data a combinar'}
               </div>
             </div>
-            <BookingBadge status={b.status} />
+            {role === 'CUSTOMER' && b.status === 'COMPLETED' && !b.review ? <Badge tone="yellow">Avaliar</Badge> : <BookingBadge status={b.status} />}
           </Link>
         );
       })}
@@ -265,7 +265,7 @@ export function BookingsList({ role }: { role: 'CUSTOMER' | 'PROFESSIONAL' }) {
 // Detalhe: /contratacoes/:id
 // =============================================================================
 
-type ModalKind = 'accept' | 'reject' | 'schedule' | 'cancel' | null;
+type ModalKind = 'accept' | 'reject' | 'schedule' | 'cancel' | 'confirm' | null;
 
 export function BookingDetailPage({ id }: { id: string }) {
   useDocumentTitle('Contratação');
@@ -278,6 +278,9 @@ export function BookingDetailPage({ id }: { id: string }) {
   const [reason, setReason] = useState('');
   const [when, setWhen] = useState('');
   const [price, setPrice] = useState('');
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState('');
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   if (loading && !b) return <Spinner />;
   if (error || !b || !user) return <div className="container narrow section"><Alert kind="error">{error ?? 'Contratação não encontrada.'}</Alert></div>;
@@ -311,6 +314,43 @@ export function BookingDetailPage({ id }: { id: string }) {
   };
 
   const next = nextStepText(s, isPro);
+
+  /** Confirma a conclusão e, se o cliente deu estrelas, já registra a avaliação. */
+  const confirmAndReview = async (alsoReview: boolean) => {
+    if (alsoReview && !stars) return setReviewError('Escolha de 1 a 5 estrelas, ou confirme sem avaliar agora.');
+    setBusy(true);
+    setReviewError(null);
+    setMsg(null);
+    try {
+      let current = b;
+      if (current.status === 'AWAITING_CUSTOMER_CONFIRMATION') current = await api.post<Booking>(`/bookings/${b.id}/confirm`, {});
+      if (alsoReview) current = await api.post<Booking>(`/bookings/${b.id}/review`, { rating: stars, comment: comment.trim() || undefined });
+      setData(current);
+      setModal(null);
+      setMsg({ kind: 'success', text: alsoReview ? 'Obrigado! Serviço concluído e avaliação publicada.' : 'Serviço concluído. Você pode avaliar quando quiser, aqui nesta página.' });
+    } catch (err) {
+      setReviewError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reviewFields = (
+    <>
+      <StarInput value={stars} onChange={(v) => (setStars(v), setReviewError(null))} />
+      <TextareaField
+        label="Comentário"
+        optional
+        rows={4}
+        maxLength={1000}
+        placeholder="Conte como foi: pontualidade, qualidade, cuidado com o local…"
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        hint="Aparece no perfil público do profissional, com seu primeiro nome."
+      />
+      {reviewError && <Alert kind="error">{reviewError}</Alert>}
+    </>
+  );
 
   return (
     <div className="container narrow section stack">
@@ -414,12 +454,34 @@ export function BookingDetailPage({ id }: { id: string }) {
             </Button>
           )}
           {isCustomer && s === 'AWAITING_CUSTOMER_CONFIRMATION' && (
-            <Button variant="success" loading={busy} onClick={() => act('confirm', {}, 'Obrigado! Serviço concluído.')}>
-              Confirmar que o serviço foi feito
+            <Button variant="success" onClick={() => (setStars(0), setComment(''), setReviewError(null), setModal('confirm'))}>
+              Confirmar e avaliar
             </Button>
           )}
         </div>
       </div>
+
+      {isCustomer && s === 'COMPLETED' && !b.review && (
+        <div className="card stack review-card">
+          <h2>Avalie {b.professional.user.name.split(' ')[0]}</h2>
+          <p className="muted small">Sua avaliação ajuda outros clientes a escolher. Ela não pode ser alterada pelo profissional.</p>
+          {reviewFields}
+          <div className="form-actions">
+            <Button variant="success" loading={busy} onClick={() => confirmAndReview(true)}>
+              Publicar avaliação
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {b.review && (
+        <div className="card stack">
+          <h2>{isCustomer ? 'Sua avaliação' : 'Avaliação do cliente'}</h2>
+          <Stars value={b.review.rating} size="lg" />
+          {b.review.comment ? <p className="pre-line review-comment">“{b.review.comment}”</p> : <p className="muted small">Sem comentário.</p>}
+          <p className="muted small">Publicada em {formatDate(b.review.createdAt)}</p>
+        </div>
+      )}
 
       {b.history && b.history.length > 0 && (
         <div className="card">
@@ -438,6 +500,23 @@ export function BookingDetailPage({ id }: { id: string }) {
           </ol>
         </div>
       )}
+
+      <Modal open={modal === 'confirm'} title="O serviço foi concluído?" onClose={() => setModal(null)}>
+        <div className="stack">
+          <p>
+            Ao confirmar, a contratação é encerrada como <b>concluída</b>. Aproveite para avaliar {b.professional.user.name.split(' ')[0]}:
+          </p>
+          {reviewFields}
+          <div className="form-actions">
+            <Button variant="ghost" loading={busy && !stars} onClick={() => confirmAndReview(false)}>
+              Só confirmar, avaliar depois
+            </Button>
+            <Button variant="success" loading={busy && !!stars} onClick={() => confirmAndReview(true)}>
+              Confirmar e publicar avaliação
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={modal === 'accept'} title="Aceitar pedido" onClose={() => setModal(null)}>
         <form
@@ -517,7 +596,7 @@ function nextStepText(s: Booking['status'], isPro: boolean): string | null {
       SCHEDULED: 'Serviço agendado.',
       IN_PROGRESS: 'O profissional iniciou o serviço.',
       AWAITING_CUSTOMER_CONFIRMATION: 'O profissional informou que terminou. Confirme se o serviço foi feito.',
-      COMPLETED: 'Serviço concluído. Em breve você poderá avaliar o profissional.',
+      COMPLETED: 'Serviço concluído.',
     } as Partial<Record<Booking['status'], string>>
   )[s] ?? null;
 }

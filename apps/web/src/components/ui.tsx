@@ -273,3 +273,41 @@ export function Pagination({ page, totalPages, onChange }: { page: number; total
     </nav>
   );
 }
+
+const STAR_LABELS = ['', 'Ruim', 'Regular', 'Bom', 'Muito bom', 'Excelente'];
+
+/** Seleção de 1 a 5 estrelas (teclado: setas esquerda/direita). */
+export function StarInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [hover, setHover] = useState(0);
+  const shown = hover || value;
+  return (
+    <div className="star-input">
+      <div
+        role="radiogroup"
+        aria-label="Nota de 1 a 5 estrelas"
+        onMouseLeave={() => setHover(0)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') (e.preventDefault(), onChange(Math.min(5, value + 1)));
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') (e.preventDefault(), onChange(Math.max(1, value - 1)));
+        }}
+      >
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            aria-label={`${n} ${n === 1 ? 'estrela' : 'estrelas'} — ${STAR_LABELS[n]}`}
+            tabIndex={value === n || (!value && n === 1) ? 0 : -1}
+            className={n <= shown ? 'star-btn on' : 'star-btn'}
+            onMouseEnter={() => setHover(n)}
+            onClick={() => onChange(n)}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+      <span className="star-input-label">{shown ? STAR_LABELS[shown] : 'Toque nas estrelas'}</span>
+    </div>
+  );
+}
