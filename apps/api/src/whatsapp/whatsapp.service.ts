@@ -154,7 +154,7 @@ export class WhatsAppService {
   private async sendZapi(to: string, msg: Message) {
     const instance = this.required('ZAPI_INSTANCE_ID');
     const token = this.required('ZAPI_TOKEN');
-    const clientToken = this.config.get<string>('ZAPI_CLIENT_TOKEN');
+    const clientToken = this.config.get<string>('ZAPI_CLIENT_TOKEN')?.trim();
     await this.post(
       `https://api.z-api.io/instances/${instance}/token/${token}/send-text`,
       clientToken ? { 'Client-Token': clientToken } : {},
@@ -204,7 +204,8 @@ export class WhatsAppService {
   }
 
   private required(key: string): string {
-    const v = this.config.get<string>(key);
+    // trim: espaços colados por engano no Render quebram a URL do provedor
+    const v = this.config.get<string>(key)?.trim();
     if (!v) throw new Error(`Variável ${key} não configurada.`);
     return v;
   }
