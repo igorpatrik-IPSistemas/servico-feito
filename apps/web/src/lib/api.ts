@@ -1,6 +1,8 @@
 /** Cliente HTTP da API, com renovação automática da sessão. */
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api/v1';
+const RAW_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, '') || '';
+// Garante o prefixo /api/v1 mesmo se a URL configurada vier só com o domínio
+const BASE = RAW_BASE ? (/\/api\/v\d+$/.test(RAW_BASE) ? RAW_BASE : `${RAW_BASE}/api/v1`) : '/api/v1';
 const STORAGE_KEY = 'sf.session';
 
 export interface Session {
