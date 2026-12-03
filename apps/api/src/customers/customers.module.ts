@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UserRole } from '@prisma/client';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { AddressesService } from '../addresses/addresses.service';
 import { AuditService, diff } from '../audit/audit.service';
 import { CryptoService } from '../common/crypto/crypto.service';
@@ -50,6 +50,11 @@ class UpdateMyCustomerDto {
   @Matches(PHONE_RULE, { message: PHONE_MESSAGE })
   whatsapp?: string;
 
+  /** Receber avisos do pedido pelo WhatsApp */
+  @IsOptional()
+  @IsBoolean()
+  whatsappOptIn?: boolean;
+
   /** O CPF pode ser informado uma única vez; depois, só o suporte altera. */
   @IsOptional()
   @DigitsOnly()
@@ -79,7 +84,7 @@ export class CustomersService {
   async updateMine(user: AuthUser, dto: UpdateMyCustomerDto, meta: RequestMeta) {
     const before = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { name: true, phone: true, whatsapp: true, cpfHash: true },
+      select: { name: true, phone: true, whatsapp: true, whatsappOptIn: true, cpfHash: true },
     });
 
     let cpfData: { cpfEncrypted: string; cpfHash: string } | undefined;

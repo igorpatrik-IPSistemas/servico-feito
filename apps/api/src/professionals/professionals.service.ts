@@ -98,7 +98,7 @@ export class ProfessionalsService {
 
   async updateMine(user: AuthUser, dto: UpdateMyProfessionalDto, meta: RequestMeta) {
     const professionalId = user.professionalId!;
-    const { name, phone, whatsapp, categoryIds, ...profile } = dto;
+    const { name, phone, whatsapp, whatsappOptIn, categoryIds, ...profile } = dto;
 
     const categories = categoryIds ? [...new Set(categoryIds)] : undefined;
     if (categories) {
@@ -114,7 +114,7 @@ export class ProfessionalsService {
         bio: true,
         priceNote: true,
         isAvailable: true,
-        user: { select: { name: true, phone: true, whatsapp: true } },
+        user: { select: { name: true, phone: true, whatsapp: true, whatsappOptIn: true } },
         categories: { select: { categoryId: true } },
       },
     });
@@ -124,7 +124,7 @@ export class ProfessionalsService {
         where: { id: professionalId },
         data: {
           ...profile,
-          user: { update: { name, phone, whatsapp } },
+          user: { update: { name, phone, whatsapp, whatsappOptIn } },
         },
       });
 
@@ -139,7 +139,7 @@ export class ProfessionalsService {
       const { user: beforeUser, categories: beforeCategories, ...beforeProfile } = before;
       const changes = diff(
         { ...beforeProfile, ...beforeUser, categoryIds: beforeCategories.map((c) => c.categoryId).sort() },
-        { ...profile, name, phone, whatsapp, categoryIds: categories?.slice().sort() },
+        { ...profile, name, phone, whatsapp, whatsappOptIn, categoryIds: categories?.slice().sort() },
       );
       await this.audit.log(
         {

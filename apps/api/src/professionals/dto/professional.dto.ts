@@ -70,6 +70,11 @@ export class UpdateMyProfessionalDto {
   @MaxLength(200)
   priceNote?: string;
 
+  /** Receber avisos de novos pedidos pelo WhatsApp */
+  @IsOptional()
+  @IsBoolean()
+  whatsappOptIn?: boolean;
+
   /** Disponível para novos serviços (o profissional controla; não é o status administrativo). */
   @IsOptional()
   @IsBoolean()

@@ -43,7 +43,7 @@ export function RegisterCustomerPage() {
   const { navigate, query } = useRouter();
   const nextParam = query.get('next');
   const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', terms: false });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', terms: false, whatsappOptIn: true });
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -72,6 +72,7 @@ export function RegisterCustomerPage() {
           phone: form.phone ? onlyDigits(form.phone) : undefined,
           whatsapp: form.phone ? onlyDigits(form.phone) : undefined,
           password: form.password,
+          whatsappOptIn: !!form.phone && form.whatsappOptIn,
           acceptTerms: true,
         },
         false,
@@ -98,7 +99,14 @@ export function RegisterCustomerPage() {
           value={form.phone}
           error={errors.phone}
           onChange={(e) => set({ phone: maskPhone(e.target.value) })}
+          hint="Informe para receber no WhatsApp o aviso de quando o profissional aceitar seu pedido."
         />
+        {form.phone && (
+          <label className="checkbox">
+            <input type="checkbox" checked={form.whatsappOptIn} onChange={(e) => set({ whatsappOptIn: e.target.checked })} />
+            <span>Quero receber avisos dos meus pedidos pelo WhatsApp</span>
+          </label>
+        )}
         <PasswordField label="Senha" autoComplete="new-password" hint="Mínimo de 8 caracteres, com letras e números." value={form.password} error={errors.password} onChange={(e) => set({ password: e.target.value })} />
         <PasswordField label="Confirme a senha" autoComplete="new-password" value={form.confirm} error={errors.confirm} onChange={(e) => set({ confirm: e.target.value })} />
         <TermsCheckbox checked={form.terms} onChange={(v) => set({ terms: v })} error={errors.terms} />
@@ -127,6 +135,7 @@ interface ProForm {
   phone: string;
   whatsapp: string;
   sameWhatsapp: boolean;
+  whatsappOptIn: boolean;
   address: AddressForm;
   profession: string;
   categoryIds: number[];
@@ -157,6 +166,7 @@ export function RegisterProfessionalPage() {
     phone: '',
     whatsapp: '',
     sameWhatsapp: true,
+    whatsappOptIn: true,
     address: emptyAddress,
     profession: '',
     categoryIds: [],
@@ -220,6 +230,7 @@ export function RegisterProfessionalPage() {
           password: form.password,
           phone: onlyDigits(form.phone),
           whatsapp: onlyDigits(form.sameWhatsapp ? form.phone : form.whatsapp),
+          whatsappOptIn: form.whatsappOptIn,
           profession: form.profession.trim(),
           bio: form.bio.trim() || undefined,
           categoryIds: form.categoryIds,
@@ -277,6 +288,12 @@ export function RegisterProfessionalPage() {
             ) : (
               <InputField label="WhatsApp" type="tel" value={form.whatsapp} error={errors.whatsapp} onChange={(e) => set({ whatsapp: maskPhone(e.target.value) })} />
             )}
+            <div className="span-2">
+              <label className="checkbox">
+                <input type="checkbox" checked={form.whatsappOptIn} onChange={(e) => set({ whatsappOptIn: e.target.checked })} />
+                <span>Receber no WhatsApp um aviso a cada novo pedido de serviço (recomendado)</span>
+              </label>
+            </div>
           </div>
         )}
 

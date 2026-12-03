@@ -21,6 +21,7 @@ import { PrismaModule, PrismaService } from './prisma/prisma.service';
 import { ProfessionalsModule } from './professionals/professionals.module';
 import { SearchModule } from './search/search.module';
 import { StorageModule } from './storage/storage.service';
+import { WhatsAppModule } from './whatsapp/whatsapp.service';
 
 @Controller('health')
 class HealthController {
@@ -44,6 +45,7 @@ class HealthController {
     AuditModule,
     MailModule,
     StorageModule,
+    WhatsAppModule,
     NotificationsModule,
     AuthModule,
     LocationsModule,

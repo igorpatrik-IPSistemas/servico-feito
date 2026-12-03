@@ -132,6 +132,7 @@ export interface OwnProfessional extends Omit<PublicProfessional, 'user' | 'crea
     phone: string | null;
     whatsapp: string | null;
     avatarUrl: string | null;
+    whatsappOptIn?: boolean;
   };
 }
 

@@ -26,6 +26,7 @@ import { Trim } from '../common/validators/br.validators';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
+import { WhatsAppService } from '../whatsapp/whatsapp.service';
 
 // -----------------------------------------------------------------------------
 // DTOs
@@ -213,6 +214,7 @@ export class BookingsService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly mail: MailService,
+    private readonly whatsapp: WhatsAppService,
   ) {}
 
   async create(user: AuthUser, dto: CreateBookingDto, meta: RequestMeta) {
@@ -285,6 +287,8 @@ export class BookingsService {
       'Nova solicitação de serviço',
       `${user.name} enviou um pedido de serviço (${booking.code}). Acesse sua área para aceitar ou recusar.`,
     );
+    // Aviso automático no WhatsApp do profissional (não bloqueia a resposta)
+    void this.whatsapp.bookingRequested(booking.id).catch(() => undefined);
     return this.get(user, booking.id);
   }
 
@@ -379,6 +383,9 @@ export class BookingsService {
         tx,
       );
     });
+
+    // Aviso automático no WhatsApp do cliente quando o profissional aceita
+    if (action === 'accept') void this.whatsapp.bookingAccepted(id).catch(() => undefined);
 
     return this.get(user, id);
   }

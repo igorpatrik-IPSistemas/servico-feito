@@ -149,6 +149,7 @@ function ProfileTab({ pro, onSaved, readOnly }: { pro: OwnProfessional; onSaved:
     bio: pro.bio ?? '',
     priceNote: pro.priceNote ?? '',
     isAvailable: pro.isAvailable,
+    whatsappOptIn: pro.user.whatsappOptIn !== false,
     categoryIds: pro.categories.map((c) => c.category.id),
   });
   const [form, setForm] = useState(initial);
@@ -174,6 +175,7 @@ function ProfileTab({ pro, onSaved, readOnly }: { pro: OwnProfessional; onSaved:
         bio: form.bio.trim() || null,
         priceNote: form.priceNote.trim() || null,
         isAvailable: form.isAvailable,
+        whatsappOptIn: form.whatsappOptIn,
         categoryIds: form.categoryIds,
       });
       onSaved(updated);
@@ -213,6 +215,7 @@ function ProfileTab({ pro, onSaved, readOnly }: { pro: OwnProfessional; onSaved:
       <MsgBox msg={msg} />
       <fieldset disabled={readOnly} className="stack">
         <Toggle checked={form.isAvailable} onChange={(isAvailable) => set({ isAvailable })} label={form.isAvailable ? 'Disponível para novos serviços' : 'Agenda cheia (não recebo novos pedidos)'} />
+        <Toggle checked={form.whatsappOptIn} onChange={(whatsappOptIn) => set({ whatsappOptIn })} label="Receber aviso de novos pedidos no WhatsApp" />
         <div className="grid-form">
           <InputField label="Nome completo" value={form.name} onChange={(e) => set({ name: e.target.value })} />
           <InputField label="Profissão" value={form.profession} maxLength={100} onChange={(e) => set({ profession: e.target.value })} />

@@ -13,6 +13,7 @@ export const safeUserSelect = {
   phone: true,
   whatsapp: true,
   avatarUrl: true,
+  whatsappOptIn: true,
   birthDate: true,
   createdAt: true,
   lastLoginAt: true,

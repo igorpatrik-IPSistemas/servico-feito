@@ -143,6 +143,8 @@ model User {
   whatsapp          String?    @db.VarChar(20)
   passwordHash      String
   avatarUrl         String?
+  /// Aceita receber avisos automáticos pelo WhatsApp (pode desligar no perfil)
+  whatsappOptIn     Boolean    @default(true)
   cpfEncrypted      String?
   cpfHash           String?    @unique @db.VarChar(64)
   birthDate         DateTime?  @db.Date

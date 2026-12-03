@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   Equals,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEmail,
   IsInt,
@@ -59,6 +60,11 @@ export class RegisterCustomerDto {
   @ValidateNested()
   @Type(() => AddressInputDto)
   address?: AddressInputDto;
+
+  /** Aceita receber avisos automáticos pelo WhatsApp */
+  @IsOptional()
+  @IsBoolean()
+  whatsappOptIn?: boolean;
 
   @Equals(true, { message: 'É necessário aceitar os Termos de Uso e a Política de Privacidade.' })
   acceptTerms: boolean;
@@ -118,6 +124,11 @@ export class RegisterProfessionalDto {
   @ValidateNested()
   @Type(() => AddressInputDto)
   address: AddressInputDto;
+
+  /** Aceita receber avisos automáticos pelo WhatsApp */
+  @IsOptional()
+  @IsBoolean()
+  whatsappOptIn?: boolean;
 
   @Equals(true, { message: 'É necessário aceitar os Termos de Uso e a Política de Privacidade.' })
   acceptTerms: boolean;
