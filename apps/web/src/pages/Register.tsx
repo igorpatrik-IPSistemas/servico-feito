@@ -217,6 +217,7 @@ export function RegisterProfessionalPage() {
           cpf: onlyDigits(form.cpf),
           birthDate: form.birthDate,
           email: form.email.trim().toLowerCase(),
+          password: form.password,
           phone: onlyDigits(form.phone),
           whatsapp: onlyDigits(form.sameWhatsapp ? form.phone : form.whatsapp),
           profession: form.profession.trim(),
