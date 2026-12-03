@@ -1,0 +1,201 @@
+### =====================================================================
+### Serviço Feito — roteiro de testes da Etapa 1
+### Use com a extensão "REST Client" do VS Code (ou copie para Insomnia/Postman).
+### Rode na ordem. Após cada login, copie o accessToken para a variável.
+### =====================================================================
+
+@api = http://localhost:3333/api/v1
+@adminToken = COLE_AQUI
+@proToken = COLE_AQUI
+@customerToken = COLE_AQUI
+
+### Saúde da API
+GET {{api}}/health
+
+### ---------------- Dados públicos ----------------
+
+### Categorias ativas
+GET {{api}}/categories
+
+### Estados
+GET {{api}}/locations/states
+
+### Cidades do Ceará
+GET {{api}}/locations/cities?uf=CE
+
+### Consulta de CEP (ViaCEP) — devolve cityId para usar no cadastro
+GET {{api}}/locations/cep/60165-121
+
+### ---------------- Cadastro e login ----------------
+
+### Cadastro de profissional (fica PENDING_APPROVAL)
+### Troque cityId pelo id devolvido na consulta de CEP acima; categoryIds pelos ids de GET /categories
+POST {{api}}/auth/register/professional
+Content-Type: application/json
+
+{
+  "name": "Fulano de Tal da Silva",
+  "cpf": "529.982.247-25",
+  "birthDate": "1990-04-15",
+  "email": "fulano.eletricista@teste.com",
+  "password": "Senha1234",
+  "phone": "(85) 99999-1234",
+  "profession": "Eletricista",
+  "bio": "Eletricista com 10 anos de experiência.",
+  "categoryIds": [1, 22],
+  "address": {
+    "cep": "60165-121",
+    "street": "Rua Exemplo",
+    "number": "123",
+    "neighborhood": "Meireles",
+    "cityId": 0
+  },
+  "acceptTerms": true
+}
+
+### Cadastro de cliente
+POST {{api}}/auth/register/customer
+Content-Type: application/json
+
+{
+  "name": "Beltrana Cliente",
+  "email": "beltrana@teste.com",
+  "password": "Senha1234",
+  "phone": "85988887777",
+  "acceptTerms": true
+}
+
+### Login do super admin (do seed)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@servicofeito.local", "password": "Admin@12345" }
+
+### Login do profissional
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "fulano.eletricista@teste.com", "password": "Senha1234" }
+
+### Quem sou eu
+GET {{api}}/auth/me
+Authorization: Bearer {{proToken}}
+
+### Renovar sessão (rotação do refresh token)
+POST {{api}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "COLE_O_REFRESH_TOKEN" }
+
+### Esqueci a senha (o e-mail aparece no Mailpit: http://localhost:8025)
+POST {{api}}/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "fulano.eletricista@teste.com" }
+
+### ---------------- Área do profissional ----------------
+
+### Meu perfil completo
+GET {{api}}/professionals/me
+Authorization: Bearer {{proToken}}
+
+### Atualizar perfil (campos permitidos)
+PATCH {{api}}/professionals/me
+Authorization: Bearer {{proToken}}
+Content-Type: application/json
+
+{ "headline": "Atendimento no mesmo dia", "isAvailable": true }
+
+### TESTE DE SEGURANÇA: tentar se autoaprovar → deve retornar 400 ("property status should not exist")
+PATCH {{api}}/professionals/me
+Authorization: Bearer {{proToken}}
+Content-Type: application/json
+
+{ "status": "APPROVED" }
+
+### Cadastrar serviço
+POST {{api}}/professionals/me/services
+Authorization: Bearer {{proToken}}
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "title": "Instalação de chuveiro elétrico",
+  "description": "Instalação com teste de tensão e aterramento.",
+  "priceType": "FIXED",
+  "priceCents": 8000
+}
+
+### Área de atendimento
+PUT {{api}}/professionals/me/service-areas
+Authorization: Bearer {{proToken}}
+Content-Type: application/json
+
+{ "areas": [ { "cityId": 1 }, { "cityId": 1, "neighborhood": "Aldeota" } ] }
+
+### Horários
+PUT {{api}}/professionals/me/availability
+Authorization: Bearer {{proToken}}
+Content-Type: application/json
+
+{ "slots": [ { "weekday": 1, "startTime": "08:00", "endTime": "12:00" }, { "weekday": 1, "startTime": "13:00", "endTime": "18:00" } ] }
+
+### TESTE DE SEGURANÇA: profissional acessando o painel → 403
+GET {{api}}/admin/professionals
+Authorization: Bearer {{proToken}}
+
+### ---------------- Painel administrativo ----------------
+
+### Profissionais pendentes
+GET {{api}}/admin/professionals?status=PENDING_APPROVAL
+Authorization: Bearer {{adminToken}}
+
+### Detalhe (inclui CPF; a visualização fica registrada na auditoria)
+GET {{api}}/admin/professionals/ID_DO_PROFISSIONAL
+Authorization: Bearer {{adminToken}}
+
+### Aprovar
+POST {{api}}/admin/professionals/ID_DO_PROFISSIONAL/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "action": "approve" }
+
+### Suspender (motivo obrigatório)
+POST {{api}}/admin/professionals/ID_DO_PROFISSIONAL/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "action": "suspend", "reason": "Reclamações recorrentes de atraso." }
+
+### Perfil público (só aparece se APROVADO)
+GET {{api}}/professionals/SLUG_DO_PROFISSIONAL
+
+### Bloquear usuário (encerra todas as sessões na hora)
+POST {{api}}/admin/users/ID_DO_USUARIO/block
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "reason": "Tentativa de fraude." }
+
+### Clientes
+GET {{api}}/admin/customers?q=beltrana
+Authorization: Bearer {{adminToken}}
+
+### Cadastrar categoria
+POST {{api}}/admin/categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Vidraceiro", "description": "Instalação e troca de vidros e box.", "icon": "square" }
+
+### Auditoria
+GET {{api}}/admin/audit-logs?entityType=Professional
+Authorization: Bearer {{adminToken}}
+
+### Criar administrador (somente SUPER_ADMIN)
+POST {{api}}/admin/administrators
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Moderadora Maria", "email": "maria.mod@servicofeito.local", "password": "Moderacao@2026!", "level": "MODERATOR" }

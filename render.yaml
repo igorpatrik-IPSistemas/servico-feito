@@ -11,9 +11,9 @@ services:
     # O plano gratuito "dorme" após 15 min sem uso (a 1ª requisição demora ~1 min) e não é indicado para produção.
     plan: starter
     rootDir: apps/api
-    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
-    # Aplica migrações e restrições do banco antes de cada nova versão entrar no ar
-    preDeployCommand: npm run db:deploy
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build
+    # Cria/atualiza as tabelas e as restrições do banco antes de cada nova versão entrar no ar
+    preDeployCommand: npm run db:prod-sync
     startCommand: npm start
     healthCheckPath: /api/v1/health
     autoDeploy: true

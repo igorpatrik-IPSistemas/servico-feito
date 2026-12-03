@@ -1,0 +1,75 @@
+# =============================================================
+# Serviço Feito — API — variáveis de ambiente (exemplo)
+# Copie para .env e ajuste. NUNCA versione o .env real.
+# Gere chaves seguras com:  npm run keys
+# =============================================================
+
+NODE_ENV=development
+PORT=3333
+
+# Origens autorizadas a chamar a API (site e painel), separadas por vírgula
+CORS_ORIGINS=http://localhost:5173,http://localhost:8081
+
+# URL pública do site (usada nos links de e-mail, ex.: redefinição de senha)
+WEB_URL=http://localhost:5173
+
+# URL pública desta API (usada nos links de arquivos quando STORAGE_DRIVER=local)
+PUBLIC_API_URL=http://localhost:3333
+
+# Banco de dados (docker-compose sobe um PostgreSQL com estes dados)
+DATABASE_URL=postgresql://servicofeito:servicofeito@localhost:5432/servicofeito?schema=public
+# Em desenvolvimento, igual ao DATABASE_URL. No Supabase:
+#   DATABASE_URL=postgresql://postgres.REF:SENHA@aws-0-sa-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=5
+#   DIRECT_URL=postgresql://postgres.REF:SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres
+DIRECT_URL=postgresql://servicofeito:servicofeito@localhost:5432/servicofeito?schema=public
+
+# ---- Autenticação ----
+# Segredo do JWT de acesso (mínimo 32 caracteres)
+JWT_ACCESS_SECRET=troque-por-um-segredo-longo-e-aleatorio-com-48-bytes
+# Validade do token de acesso, em segundos (15 min)
+JWT_ACCESS_TTL_SECONDS=900
+# Validade do refresh token, em dias
+REFRESH_TOKEN_TTL_DAYS=30
+# Bloqueio após tentativas de login erradas
+LOGIN_MAX_ATTEMPTS=5
+LOGIN_LOCK_MINUTES=15
+
+# ---- Proteção de dados pessoais (LGPD) ----
+# Chave AES-256 (32 bytes em base64) para criptografar CPF
+DATA_ENCRYPTION_KEY=
+# Chave do HMAC usado para garantir CPF único sem guardá-lo em texto puro
+DATA_HASH_KEY=
+
+# ---- Localidades ----
+# Cidades novas vindas do ViaCEP já entram ativas? (false = admin ativa depois)
+AUTO_ACTIVATE_NEW_CITIES=true
+VIACEP_URL=https://viacep.com.br/ws
+
+# ---- Armazenamento de imagens (foto de perfil, capa, portfólio) ----
+# local    = salva na pasta ./uploads da API (desenvolvimento)
+# supabase = Supabase Storage (produção). Crie um bucket PÚBLICO com o nome abaixo.
+STORAGE_DRIVER=local
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_BUCKET=servico-feito
+# Tamanho máximo por imagem, em MB
+UPLOAD_MAX_MB=5
+
+# ---- E-mail (SMTP) ----
+# Em desenvolvimento, o docker-compose sobe o Mailpit (painel em http://localhost:8025)
+# Em produção, use uma conta de e-mail do DirectAdmin, por exemplo:
+#   SMTP_HOST=mail.seudominio.com.br  SMTP_PORT=465  SMTP_SECURE=true
+#   SMTP_USER=nao-responda@seudominio.com.br  SMTP_PASS=senha-da-conta
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASS=
+MAIL_FROM="Serviço Feito <nao-responda@servicofeito.com.br>"
+
+# ---- Seed (dados iniciais) ----
+SEED_ADMIN_NAME=Administrador Geral
+SEED_ADMIN_EMAIL=admin@servicofeito.local
+SEED_ADMIN_PASSWORD=Admin@12345
+# Cria profissionais e clientes de demonstração
+SEED_DEMO_DATA=true
