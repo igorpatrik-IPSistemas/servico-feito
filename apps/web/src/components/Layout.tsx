@@ -3,18 +3,9 @@ import { homeFor, useAuth } from '../lib/auth';
 import { Link, useRouter } from '../lib/router';
 import { Avatar } from './ui';
 
+/** Logomarca oficial (PNG com fundo transparente). A versão clara é para fundos escuros. */
 export function Logo({ light }: { light?: boolean }) {
-  return (
-    <span className={`logo${light ? ' logo-light' : ''}`}>
-      <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden>
-        <rect width="64" height="64" rx="16" fill={light ? '#fff' : '#1d4ed8'} />
-        <path d="M18 33.5l9 9L46 23" fill="none" stroke={light ? '#1d4ed8' : '#fff'} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <span>
-        Serviço <b>Feito</b>
-      </span>
-    </span>
-  );
+  return <img className="logo-img" src={light ? '/logo-light.png' : '/logo.png'} alt="Serviço Feito" width={142} height={48} />;
 }
 
 function Header() {

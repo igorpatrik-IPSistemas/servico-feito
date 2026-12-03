@@ -749,6 +749,15 @@ fieldset {
   height: 64px;
   gap: 16px;
 }
+.logo-img {
+  display: block;
+  height: 46px;
+  width: auto;
+}
+.footer .logo-img {
+  height: 52px;
+  margin-bottom: 10px;
+}
 .logo {
   display: inline-flex;
   align-items: center;
