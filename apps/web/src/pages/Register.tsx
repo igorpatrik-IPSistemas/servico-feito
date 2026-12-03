@@ -99,14 +99,8 @@ export function RegisterCustomerPage() {
           value={form.phone}
           error={errors.phone}
           onChange={(e) => set({ phone: maskPhone(e.target.value) })}
-          hint="Informe para receber no WhatsApp o aviso de quando o profissional aceitar seu pedido."
+          hint="O profissional vê seu contato só depois de aceitar o pedido."
         />
-        {form.phone && (
-          <label className="checkbox">
-            <input type="checkbox" checked={form.whatsappOptIn} onChange={(e) => set({ whatsappOptIn: e.target.checked })} />
-            <span>Quero receber avisos dos meus pedidos pelo WhatsApp</span>
-          </label>
-        )}
         <PasswordField label="Senha" autoComplete="new-password" hint="Mínimo de 8 caracteres, com letras e números." value={form.password} error={errors.password} onChange={(e) => set({ password: e.target.value })} />
         <PasswordField label="Confirme a senha" autoComplete="new-password" value={form.confirm} error={errors.confirm} onChange={(e) => set({ confirm: e.target.value })} />
         <TermsCheckbox checked={form.terms} onChange={(v) => set({ terms: v })} error={errors.terms} />
@@ -288,12 +282,6 @@ export function RegisterProfessionalPage() {
             ) : (
               <InputField label="WhatsApp" type="tel" value={form.whatsapp} error={errors.whatsapp} onChange={(e) => set({ whatsapp: maskPhone(e.target.value) })} />
             )}
-            <div className="span-2">
-              <label className="checkbox">
-                <input type="checkbox" checked={form.whatsappOptIn} onChange={(e) => set({ whatsappOptIn: e.target.checked })} />
-                <span>Receber no WhatsApp um aviso a cada novo pedido de serviço (recomendado)</span>
-              </label>
-            </div>
           </div>
         )}
 

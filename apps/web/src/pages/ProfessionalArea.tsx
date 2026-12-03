@@ -215,7 +215,6 @@ function ProfileTab({ pro, onSaved, readOnly }: { pro: OwnProfessional; onSaved:
       <MsgBox msg={msg} />
       <fieldset disabled={readOnly} className="stack">
         <Toggle checked={form.isAvailable} onChange={(isAvailable) => set({ isAvailable })} label={form.isAvailable ? 'Disponível para novos serviços' : 'Agenda cheia (não recebo novos pedidos)'} />
-        <Toggle checked={form.whatsappOptIn} onChange={(whatsappOptIn) => set({ whatsappOptIn })} label="Receber aviso de novos pedidos no WhatsApp" />
         <div className="grid-form">
           <InputField label="Nome completo" value={form.name} onChange={(e) => set({ name: e.target.value })} />
           <InputField label="Profissão" value={form.profession} maxLength={100} onChange={(e) => set({ profession: e.target.value })} />

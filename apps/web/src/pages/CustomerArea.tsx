@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { AddressesManager, SecurityPanel, Tabs } from '../components/account';
-import { Alert, Avatar, Button, ImagePicker, InputField, Spinner, Toggle } from '../components/ui';
+import { Alert, Avatar, Button, ImagePicker, InputField, Spinner } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { isValidCpf, maskCpf, maskPhone, onlyDigits } from '../lib/format';
@@ -134,7 +134,6 @@ function DataTab({ me, onSaved }: { me: CustomerMe; onSaved: (m: CustomerMe) => 
           <InputField label="CPF" optional inputMode="numeric" placeholder="000.000.000-00" value={form.cpf} hint="Necessário para algumas contratações." onChange={(e) => setForm({ ...form, cpf: maskCpf(e.target.value) })} />
         )}
       </div>
-      <Toggle checked={form.whatsappOptIn} onChange={(whatsappOptIn) => setForm({ ...form, whatsappOptIn })} label="Receber avisos dos meus pedidos no WhatsApp" />
       <div className="form-actions">
         <Button type="submit" loading={saving}>
           Salvar
