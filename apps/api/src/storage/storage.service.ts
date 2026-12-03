@@ -98,8 +98,7 @@ export class StorageService {
     const res = await fetch(`${this.supabaseUrl}/storage/v1/object/${this.bucket}/${key}`, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${this.supabaseKey}`,
-        apikey: this.supabaseKey!,
+        ...this.authHeaders(),
         'Content-Type': type.mime,
         'Cache-Control': 'max-age=31536000',
         'x-upsert': 'false',
@@ -107,7 +106,7 @@ export class StorageService {
       body: new Uint8Array(file.buffer),
     });
     if (!res.ok) {
-      this.logger.error(`Falha no upload ao Supabase (${res.status}): ${await res.text()}`);
+      this.logger.error(`Falha no upload ao Supabase (${res.status}) no bucket "${this.bucket}": ${(await res.text()).slice(0, 300)}`);
       throw new InternalServerErrorException('Não foi possível salvar a imagem. Tente novamente.');
     }
     return { key, url: `${this.supabaseUrl}/storage/v1/object/public/${this.bucket}/${key}` };
@@ -125,17 +124,23 @@ export class StorageService {
       }
       const res = await fetch(`${this.supabaseUrl}/storage/v1/object/${this.bucket}`, {
         method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${this.supabaseKey}`,
-          apikey: this.supabaseKey!,
-          'Content-Type': 'application/json',
-        },
+        headers: { ...this.authHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ prefixes: [key] }),
       });
       if (!res.ok) this.logger.warn(`Falha ao remover ${key} (${res.status})`);
     } catch (error) {
       this.logger.warn(`Falha ao remover ${key}: ${(error as Error).message}`);
     }
+  }
+
+  /**
+   * Chave antiga (service_role, JWT "eyJ...") vai nos dois cabeçalhos.
+   * Chave nova (sb_secret_...) vai só em "apikey": ela não é um JWT e o Supabase
+   * recusa se for enviada como Bearer.
+   */
+  private authHeaders(): Record<string, string> {
+    const key = this.supabaseKey!.trim();
+    return key.startsWith('eyJ') ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
   }
 
   /** Recupera a chave a partir de uma URL gerada por este serviço (para apagar a foto antiga). */
