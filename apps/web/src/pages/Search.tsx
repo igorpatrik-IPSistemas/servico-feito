@@ -111,7 +111,7 @@ export default function Search() {
             <CityPicker
               label="Cidade ou CEP"
               value={city}
-              onChange={(c) => update({ cityId: c.cityId, cep: c.cep, local: c.label || undefined })}
+              onChange={(c) => (c.cityId || c.cep || !c.label) && update({ cityId: c.cityId, cep: c.cep, local: c.label || undefined })}
             />
             <div className="field">
               <label htmlFor="f-hood">Bairro</label>

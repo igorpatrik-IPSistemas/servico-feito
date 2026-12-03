@@ -1505,6 +1505,125 @@ fieldset {
   margin-top: 1.5em;
 }
 
+/* ---------- Contratação ---------- */
+.hire-card h2 {
+  margin-bottom: 4px;
+}
+.hire-card .btn {
+  margin: 8px 0;
+}
+.hire-pro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0 16px;
+}
+.legend {
+  font-weight: 700;
+  font-size: 1rem;
+  margin-bottom: 4px;
+  padding: 0;
+}
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  cursor: pointer;
+}
+.option.on {
+  border-color: var(--blue-600);
+  background: var(--blue-50);
+}
+.option input {
+  margin-top: 4px;
+  accent-color: var(--blue-700);
+}
+.hire-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--gray-200);
+  padding-top: 16px;
+}
+.booking-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius);
+  color: var(--gray-900);
+}
+.booking-row:hover {
+  text-decoration: none;
+  border-color: var(--blue-600);
+  background: var(--blue-50);
+}
+.booking-row-main {
+  flex: 1;
+  min-width: 0;
+}
+.details {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 10px 16px;
+  margin: 0;
+}
+.details dt {
+  font-weight: 600;
+  color: var(--gray-600);
+}
+.details dd {
+  margin: 0;
+}
+.booking-actions {
+  border-top: 1px solid var(--gray-100);
+  padding-top: 16px;
+}
+.booking-actions:empty {
+  display: none;
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 16px;
+  border-left: 2px solid var(--gray-200);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.timeline li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: -23px;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--blue-700);
+  border: 2px solid #fff;
+}
+.timeline li > div {
+  width: 100%;
+}
+
 /* ---------- Responsivo ---------- */
 @media (max-width: 960px) {
   .profile-layout {
@@ -1612,6 +1731,16 @@ fieldset {
   }
   .footer-inner {
     grid-template-columns: 1fr;
+  }
+  .details {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .details dd {
+    margin-bottom: 10px;
+  }
+  .booking-row {
+    flex-wrap: wrap;
   }
   .hero {
     padding: 40px 0 48px;

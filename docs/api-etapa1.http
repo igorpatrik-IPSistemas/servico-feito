@@ -29,6 +29,7 @@ GET {{api}}/locations/cep/60165-121
 ### ---------------- Cadastro e login ----------------
 
 ### Cadastro de profissional (fica PENDING_APPROVAL)
+### Troque cityId pelo id devolvido na consulta de CEP acima; categoryIds pelos ids de GET /categories
 POST {{api}}/auth/register/professional
 Content-Type: application/json
 
@@ -47,7 +48,7 @@ Content-Type: application/json
     "street": "Rua Exemplo",
     "number": "123",
     "neighborhood": "Meireles",
-    "cityId": 1
+    "cityId": 0
   },
   "acceptTerms": true
 }

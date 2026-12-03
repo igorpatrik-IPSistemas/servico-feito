@@ -53,6 +53,11 @@ export function LoginPage() {
     <AuthCard title="Entrar" subtitle="Acesse sua conta do Serviço Feito.">
       <form onSubmit={submit} className="stack" noValidate>
         {query.get('reset') === '1' && <Alert kind="success">Senha redefinida. Entre com a nova senha.</Alert>}
+        {next?.startsWith('/contratar/') && (
+          <Alert kind="info" title="Entre para contratar">
+            Já tem conta? Entre abaixo. É a primeira vez? <Link to={`/cadastro/cliente?next=${encodeURIComponent(next)}`}>Crie sua conta de cliente</Link> — leva menos de um minuto.
+          </Alert>
+        )}
         {error && <Alert kind="error">{error}</Alert>}
         <InputField label="E-mail" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <PasswordField label="Senha" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -63,7 +68,7 @@ export function LoginPage() {
           Entrar
         </Button>
         <p className="center small">
-          Ainda não tem conta? <Link to="/cadastro">Cadastre-se</Link>
+          Ainda não tem conta? <Link to={next ? `/cadastro/cliente?next=${encodeURIComponent(next)}` : '/cadastro'}>Cadastre-se</Link>
         </p>
       </form>
     </AuthCard>

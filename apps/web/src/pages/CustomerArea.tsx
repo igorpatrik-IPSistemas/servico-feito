@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { isValidCpf, maskCpf, maskPhone, onlyDigits } from '../lib/format';
 import { useDocumentTitle, useFetch } from '../lib/hooks';
 import { Link, useRouter } from '../lib/router';
+import { BookingsList } from './Bookings';
 
 interface CustomerMe {
   id: string;
@@ -17,8 +18,9 @@ interface CustomerMe {
   cpf: string | null;
 }
 
-type TabId = 'dados' | 'enderecos' | 'seguranca';
+type TabId = 'contratacoes' | 'dados' | 'enderecos' | 'seguranca';
 const TABS: { id: TabId; label: string }[] = [
+  { id: 'contratacoes', label: 'Contratações' },
   { id: 'dados', label: 'Meus dados' },
   { id: 'enderecos', label: 'Endereços' },
   { id: 'seguranca', label: 'Segurança' },
@@ -28,7 +30,7 @@ export default function CustomerArea() {
   useDocumentTitle('Minha conta');
   const { reload: reloadMe } = useAuth();
   const { query, navigate } = useRouter();
-  const tab = (TABS.find((t) => t.id === query.get('aba'))?.id ?? 'dados') as TabId;
+  const tab = (TABS.find((t) => t.id === query.get('aba'))?.id ?? 'contratacoes') as TabId;
   const { data: me, setData, error, loading } = useFetch(() => api.get<CustomerMe>('/customers/me'), []);
 
   if (loading && !me) return <Spinner />;
@@ -58,6 +60,7 @@ export default function CustomerArea() {
       )}
       <Tabs tabs={TABS} active={tab} onChange={(t) => navigate(`/minha-conta?aba=${t}`, { replace: true, keepScroll: true })} />
       <div className="card tab-panel">
+        {tab === 'contratacoes' && <BookingsList role="CUSTOMER" />}
         {tab === 'dados' && <DataTab me={me} onSaved={saved} />}
         {tab === 'enderecos' && <AddressesManager basePath="/customers/me" />}
         {tab === 'seguranca' && <SecurityPanel />}

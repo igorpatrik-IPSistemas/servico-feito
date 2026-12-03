@@ -30,21 +30,45 @@ const STATES: [string, string][] = [
   ['SE', 'Sergipe'], ['TO', 'Tocantins'],
 ];
 
+// Lista mínima usada só se o IBGE estiver fora do ar: as 27 capitais (+ Caucaia, dos dados de demonstração).
 // [nome, UF, código IBGE]
 const CITIES: [string, string, string][] = [
-  ['Fortaleza', 'CE', '2304400'],
-  ['Caucaia', 'CE', '2303709'],
-  ['São Paulo', 'SP', '3550308'],
-  ['Rio de Janeiro', 'RJ', '3304557'],
-  ['Belo Horizonte', 'MG', '3106200'],
-  ['Salvador', 'BA', '2927408'],
-  ['Recife', 'PE', '2611606'],
-  ['Brasília', 'DF', '5300108'],
-  ['Curitiba', 'PR', '4106902'],
-  ['Porto Alegre', 'RS', '4314902'],
-  ['Manaus', 'AM', '1302603'],
-  ['Goiânia', 'GO', '5208707'],
+  ['Rio Branco', 'AC', '1200401'], ['Maceió', 'AL', '2704302'], ['Macapá', 'AP', '1600303'], ['Manaus', 'AM', '1302603'],
+  ['Salvador', 'BA', '2927408'], ['Fortaleza', 'CE', '2304400'], ['Caucaia', 'CE', '2303709'], ['Brasília', 'DF', '5300108'],
+  ['Vitória', 'ES', '3205309'], ['Goiânia', 'GO', '5208707'], ['São Luís', 'MA', '2111300'], ['Cuiabá', 'MT', '5103403'],
+  ['Campo Grande', 'MS', '5002704'], ['Belo Horizonte', 'MG', '3106200'], ['Belém', 'PA', '1501402'], ['João Pessoa', 'PB', '2507507'],
+  ['Curitiba', 'PR', '4106902'], ['Recife', 'PE', '2611606'], ['Teresina', 'PI', '2211001'], ['Rio de Janeiro', 'RJ', '3304557'],
+  ['Natal', 'RN', '2408102'], ['Porto Alegre', 'RS', '4314902'], ['Porto Velho', 'RO', '1100205'], ['Boa Vista', 'RR', '1400100'],
+  ['Florianópolis', 'SC', '4205407'], ['São Paulo', 'SP', '3550308'], ['Aracaju', 'SE', '2800308'], ['Palmas', 'TO', '1721000'],
 ];
+
+const IBGE_MUNICIPIOS_URL = 'https://servicodados.ibge.gov.br/api/v1/localidades/municipios';
+
+interface IbgeMunicipio {
+  id: number;
+  nome: string;
+  microrregiao?: { mesorregiao?: { UF?: { sigla?: string } } } | null;
+  'regiao-imediata'?: { 'regiao-intermediaria'?: { UF?: { sigla?: string } } } | null;
+}
+
+/** Baixa os 5.570 municípios do IBGE. Retorna null se o serviço não responder. */
+async function fetchIbgeCities(): Promise<[string, string, string][] | null> {
+  try {
+    const res = await fetch(IBGE_MUNICIPIOS_URL, { signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = (await res.json()) as IbgeMunicipio[];
+    const list = data
+      .map((m): [string, string, string] | null => {
+        const uf = m.microrregiao?.mesorregiao?.UF?.sigla ?? m['regiao-imediata']?.['regiao-intermediaria']?.UF?.sigla;
+        return uf ? [m.nome, uf, String(m.id)] : null;
+      })
+      .filter((x): x is [string, string, string] => x !== null);
+    return list.length > 5000 ? list : null;
+  } catch (error) {
+    console.warn(`  IBGE indisponível (${(error as Error).message}) — usando a lista mínima de capitais.`);
+    return null;
+  }
+}
 
 // [nome, descrição, ícone (nome lucide-icons)]
 const CATEGORIES: [string, string, string][] = [
@@ -188,15 +212,27 @@ async function main() {
   }
   const states = new Map((await prisma.state.findMany()).map((s) => [s.uf, s.id]));
 
-  console.log('→ Cidades');
-  for (const [name, uf, ibgeCode] of CITIES) {
-    await prisma.city.upsert({
-      where: { ibgeCode },
-      update: {},
-      create: { name, slug: slugify(name), ibgeCode, stateId: states.get(uf)!, source: CitySource.SEED },
+  console.log('→ Cidades (todos os municípios do IBGE)');
+  const allCities = (await fetchIbgeCities()) ?? CITIES;
+  const BATCH = 1000;
+  for (let i = 0; i < allCities.length; i += BATCH) {
+    await prisma.city.createMany({
+      data: allCities.slice(i, i + BATCH).map(([name, uf, ibgeCode]) => ({
+        name,
+        slug: slugify(name),
+        ibgeCode,
+        stateId: states.get(uf)!,
+        source: CitySource.SEED,
+      })),
+      skipDuplicates: true,
     });
   }
-  const cities = new Map((await prisma.city.findMany()).map((c) => [c.name, c.id]));
+  console.log(`  ${await prisma.city.count()} cidades no banco`);
+  // Cidades usadas pelos dados de demonstração (por código IBGE: há nomes repetidos entre estados)
+  const DEMO_CITY_IBGE: Record<string, string> = { Fortaleza: '2304400', Caucaia: '2303709', 'São Paulo': '3550308' };
+  const cities = new Map(
+    (await prisma.city.findMany({ where: { ibgeCode: { in: Object.values(DEMO_CITY_IBGE) } } })).map((c) => [c.name, c.id]),
+  );
 
   console.log('→ Categorias');
   for (const [index, [name, description, icon]] of CATEGORIES.entries()) {

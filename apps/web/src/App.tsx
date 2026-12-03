@@ -4,6 +4,7 @@ import { AuthProvider, RequireAuth } from './lib/auth';
 import { useDocumentTitle } from './lib/hooks';
 import { Link, matchPath, RouterProvider, useRouter } from './lib/router';
 import AdminProfessionals from './pages/AdminProfessionals';
+import { BookingDetailPage, HirePage } from './pages/Bookings';
 import { ForgotPasswordPage, LoginPage, RegisterChoicePage, ResetPasswordPage } from './pages/AuthPages';
 import CustomerArea from './pages/CustomerArea';
 import Home from './pages/Home';
@@ -67,6 +68,23 @@ function Routes() {
           <AdminProfessionals />
         </RequireAuth>
       );
+  }
+
+  const hire = matchPath('/contratar/:slug', p);
+  if (hire) {
+    return (
+      <RequireAuth>
+        <HirePage key={hire.slug} slug={hire.slug} />
+      </RequireAuth>
+    );
+  }
+  const booking = matchPath('/contratacoes/:id', p);
+  if (booking) {
+    return (
+      <RequireAuth>
+        <BookingDetailPage key={booking.id} id={booking.id} />
+      </RequireAuth>
+    );
   }
 
   const profile = matchPath('/profissional/:slug', p);

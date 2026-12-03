@@ -40,7 +40,9 @@ function TermsCheckbox({ checked, onChange, error }: { checked: boolean; onChang
 export function RegisterCustomerPage() {
   useDocumentTitle('Criar conta de cliente');
   const { completeAuth } = useAuth();
-  const { navigate } = useRouter();
+  const { navigate, query } = useRouter();
+  const nextParam = query.get('next');
+  const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '', terms: false });
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -75,7 +77,7 @@ export function RegisterCustomerPage() {
         false,
       );
       completeAuth(res);
-      navigate('/minha-conta?bemvindo=1', { replace: true });
+      navigate(next ?? '/minha-conta?bemvindo=1', { replace: true });
     } catch (err) {
       setServerError((err as Error).message);
       setLoading(false);
@@ -83,7 +85,7 @@ export function RegisterCustomerPage() {
   };
 
   return (
-    <AuthCard title="Criar conta de cliente" subtitle="Leva menos de um minuto.">
+    <AuthCard title="Criar conta de cliente" subtitle={next?.startsWith('/contratar/') ? 'Crie sua conta e continue a contratação.' : 'Leva menos de um minuto.'}>
       <form onSubmit={submit} className="stack" noValidate>
         {serverError && <Alert kind="error">{serverError}</Alert>}
         <InputField label="Nome completo" autoComplete="name" value={form.name} error={errors.name} onChange={(e) => set({ name: e.target.value })} />
@@ -104,7 +106,7 @@ export function RegisterCustomerPage() {
           Criar conta
         </Button>
         <p className="center small">
-          Já tem conta? <Link to="/entrar">Entrar</Link> · É profissional? <Link to="/cadastro/profissional">Cadastre-se aqui</Link>
+          Já tem conta? <Link to={next ? `/entrar?next=${encodeURIComponent(next)}` : '/entrar'}>Entrar</Link> · É profissional? <Link to="/cadastro/profissional">Cadastre-se aqui</Link>
         </p>
       </form>
     </AuthCard>

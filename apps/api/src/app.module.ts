@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module';
 import { AuditModule } from './audit/audit.service';
 import { AuthModule } from './auth/auth.module';
+import { BookingsModule } from './bookings/bookings.module';
 import { CategoriesModule } from './categories/categories.module';
 import { CryptoModule } from './common/crypto/crypto.service';
 import { Public } from './common/decorators';
@@ -50,6 +51,7 @@ class HealthController {
     ProfessionalsModule,
     CustomersModule,
     SearchModule,
+    BookingsModule,
     AdminModule,
   ],
   controllers: [HealthController],

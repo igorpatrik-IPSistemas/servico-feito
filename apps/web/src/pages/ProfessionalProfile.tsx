@@ -3,6 +3,7 @@ import { Alert, Avatar, Badge, EmptyState, Modal, Spinner, Stars } from '../comp
 import { api } from '../lib/api';
 import { formatDate, priceLabel, rating, WEEKDAYS } from '../lib/format';
 import { useDocumentTitle, useFetch } from '../lib/hooks';
+import { useAuth } from '../lib/auth';
 import { Link } from '../lib/router';
 import type { PortfolioItem, PublicProfessional, Slot } from '../lib/types';
 
@@ -28,6 +29,7 @@ export function AvailabilityTable({ slots }: { slots: Slot[] }) {
 export default function ProfessionalProfile({ slug }: { slug: string }) {
   const { data: p, error, loading } = useFetch(() => api.get<PublicProfessional>(`/professionals/${encodeURIComponent(slug)}`, false), [slug]);
   const [photo, setPhoto] = useState<PortfolioItem | null>(null);
+  const { user } = useAuth();
   useDocumentTitle(p ? `${p.user.name} — ${p.profession}` : 'Profissional');
 
   if (loading) return <Spinner />;
@@ -138,6 +140,26 @@ export default function ProfessionalProfile({ slug }: { slug: string }) {
         </div>
 
         <aside className="profile-side">
+          <section className="card hire-card">
+            {p.isAvailable ? (
+              <>
+                <h2>Precisa deste serviço?</h2>
+                <p className="muted small">Envie um pedido gratuito. {p.user.name.split(' ')[0]} responde pelo Serviço Feito.</p>
+                <Link
+                  to={user ? `/contratar/${p.slug}` : `/entrar?next=${encodeURIComponent(`/contratar/${p.slug}`)}`}
+                  className="btn btn-primary btn-lg btn-block"
+                >
+                  Contratar profissional
+                </Link>
+                {!user && <p className="muted small center">É preciso entrar ou criar uma conta de cliente.</p>}
+              </>
+            ) : (
+              <>
+                <h2>Agenda cheia</h2>
+                <p className="muted small">Este profissional não está aceitando novos serviços no momento.</p>
+              </>
+            )}
+          </section>
           <section className="card">
             <h2>Atende em</h2>
             {areasByCity.size === 0 ? (

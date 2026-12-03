@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { api, qs } from '../lib/api';
-import { maskCep, onlyDigits } from '../lib/format';
+import { maskCep, normalize, onlyDigits } from '../lib/format';
 import { useCategories, useDebounced } from '../lib/hooks';
 import type { CepInfo, CityRef } from '../lib/types';
 import { Field, InputField } from './ui';
@@ -22,6 +22,7 @@ export function CityPicker({
   placeholder = 'Digite a cidade ou o CEP',
   allowCep = true,
   hideLabel,
+  error,
 }: {
   value: CityValue;
   onChange: (v: CityValue) => void;
@@ -29,6 +30,7 @@ export function CityPicker({
   placeholder?: string;
   allowCep?: boolean;
   hideLabel?: boolean;
+  error?: string | null;
 }) {
   const id = useId();
   const [text, setText] = useState(value.label);
@@ -79,6 +81,37 @@ export function CityPicker({
   };
 
   const list = looksLikeCep ? [] : options;
+  const [notFound, setNotFound] = useState(false);
+
+  /**
+   * Ao sair do campo sem escolher na lista, tenta reconhecer a cidade digitada
+   * ("fortaleza", "Fortaleza - CE", "sao paulo/sp"). Se houver uma só correspondência, ela é selecionada.
+   */
+  const resolve = async () => {
+    const raw = text.trim();
+    if (!raw || (raw === value.label && (value.cityId || value.cep))) return;
+    if (looksLikeCep) return pickCep();
+    const ufMatch = raw.match(/\s*[-–/,]\s*([A-Za-z]{2})$/);
+    const name = ufMatch ? raw.slice(0, ufMatch.index).trim() : raw;
+    const uf = ufMatch?.[1].toUpperCase();
+    if (name.length < 2) return;
+    try {
+      const found = await api.get<CityRef[]>(`/locations/cities${qs({ q: name, uf })}`, false);
+      const inUf = uf ? found.filter((c) => c.state.uf === uf) : found;
+      const exact = inUf.filter((c) => normalize(c.name) === normalize(name));
+      const choice = exact.length === 1 ? exact[0] : inUf.length === 1 ? inUf[0] : null;
+      if (choice) {
+        setNotFound(false);
+        pick(choice);
+      } else {
+        setNotFound(true);
+        setOpen(false);
+        onChange({ label: raw });
+      }
+    } catch {
+      /* sem conexão: mantém o texto; a validação do formulário avisa */
+    }
+  };
 
   return (
     <div className="combo" ref={boxRef}>
@@ -94,7 +127,9 @@ export function CityPicker({
         aria-controls={`${id}-list`}
         aria-label={hideLabel ? label : undefined}
         onFocus={() => setOpen(true)}
+        onBlur={() => void resolve()}
         onChange={(e) => {
+          setNotFound(false);
           setText(e.target.value);
           setOpen(true);
           if (!e.target.value) onChange({ label: '' });
@@ -102,6 +137,7 @@ export function CityPicker({
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') (e.preventDefault(), setActive((a) => Math.min(a + 1, list.length - 1)));
           else if (e.key === 'ArrowUp') (e.preventDefault(), setActive((a) => Math.max(a - 1, 0)));
+          else if (e.key === 'Tab' && open && list.length && text.trim() !== value.label) pick(list[active]);
           else if (e.key === 'Enter' && open && (list.length || looksLikeCep)) {
             e.preventDefault();
             if (looksLikeCep) pickCep();
@@ -130,6 +166,11 @@ export function CityPicker({
           ))}
         </ul>
       )}
+      {notFound ? (
+        <p className="field-msg error-text">Cidade não encontrada. Digite o nome e escolha uma opção da lista.</p>
+      ) : error ? (
+        <p className="field-msg error-text">{error}</p>
+      ) : null}
     </div>
   );
 }
@@ -209,7 +250,7 @@ export function validateAddress(a: AddressForm): Partial<Record<keyof AddressFor
   if (!a.street.trim()) e.street = 'Informe a rua.';
   if (!a.number.trim()) e.number = 'Informe o número (ou S/N).';
   if (!a.neighborhood.trim()) e.neighborhood = 'Informe o bairro.';
-  if (!a.cityId) e.cityLabel = 'Selecione a cidade.';
+  if (!a.cityId) e.cityLabel = a.cityLabel.trim() ? 'Cidade não reconhecida. Escolha uma opção da lista.' : 'Informe a cidade.';
   return e;
 }
 
@@ -242,10 +283,25 @@ export function AddressFields({
   const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'manual'>('idle');
   const [msg, setMsg] = useState<string | null>(null);
   const lastCep = useRef('');
-  const set = (patch: Partial<AddressForm>) => onChange({ ...value, ...patch });
+  const numberId = useId();
+  // Sempre o valor mais recente: as consultas de CEP e cidade são assíncronas e não podem
+  // sobrescrever o que o usuário digitou enquanto elas estavam em andamento.
+  const latest = useRef(value);
+  latest.current = value;
+  const set = (patch: Partial<AddressForm>) => {
+    latest.current = { ...latest.current, ...patch };
+    onChange(latest.current);
+  };
 
+  /** Consulta o CEP quando o usuário sai do campo (blur). */
   const lookup = async (cep: string) => {
-    if (cep === lastCep.current) return;
+    if (!cep) return;
+    if (cep.length !== 8) {
+      setStatus('error');
+      setMsg('CEP incompleto: informe os 8 dígitos.');
+      return;
+    }
+    if (cep === lastCep.current && latest.current.cityId) return;
     lastCep.current = cep;
     setStatus('loading');
     setMsg(null);
@@ -256,16 +312,21 @@ export function AddressFields({
         setMsg(`${info.city.name} - ${info.state.uf} ainda não é atendida pela plataforma.`);
         return;
       }
-      onChange({
-        ...value,
+      set({
         cep: maskCep(cep),
-        street: info.street ?? value.street,
-        neighborhood: info.neighborhood ?? value.neighborhood,
+        street: info.street ?? '',
+        neighborhood: info.neighborhood ?? '',
+        // O "complemento" do ViaCEP descreve a faixa do CEP (ex.: "até 1500/1501"), não o apto/casa: não é copiado.
         cityId: info.city.id,
         cityLabel: `${info.city.name} - ${info.state.uf}`,
       });
       setStatus(info.street ? 'idle' : 'manual');
-      if (!info.street) setMsg('CEP geral da cidade: preencha a rua e o bairro.');
+      setMsg(info.street ? 'Endereço encontrado. Confira e informe o número.' : 'CEP geral da cidade: preencha a rua e o bairro.');
+      // Leva o cursor para o próximo campo que falta preencher
+      setTimeout(() => {
+        const next = info.street ? document.getElementById(numberId) : null;
+        next?.focus();
+      }, 0);
     } catch (e) {
       setStatus('manual');
       setMsg(`${(e as Error).message} Você pode preencher manualmente.`);
@@ -290,13 +351,22 @@ export function AddressFields({
         autoComplete="postal-code"
         placeholder="00000-000"
         value={value.cep}
-        error={errors.cep}
-        hint={status === 'loading' ? 'Buscando endereço…' : msg ?? 'O endereço é preenchido automaticamente.'}
+        error={errors.cep ?? (status === 'error' ? msg : null)}
+        hint={status === 'loading' ? 'Buscando endereço…' : msg ?? 'Digite o CEP e saia do campo: o endereço é preenchido automaticamente.'}
         onChange={(e) => {
-          const masked = maskCep(e.target.value);
-          set({ cep: masked });
-          const d = onlyDigits(masked);
-          if (d.length === 8) void lookup(d);
+          set({ cep: maskCep(e.target.value) });
+          if (status === 'error') {
+            setStatus('idle');
+            setMsg(null);
+          }
+        }}
+        onBlur={(e) => void lookup(onlyDigits(e.target.value))}
+        onKeyDown={(e) => {
+          // Enter no CEP também busca, sem enviar o formulário
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            void lookup(onlyDigits(e.currentTarget.value));
+          }
         }}
       />
       {status === 'manual' || !value.cityId ? (
@@ -306,15 +376,15 @@ export function AddressFields({
           placeholder="Digite o nome da cidade"
           value={{ cityId: value.cityId, label: value.cityLabel }}
           onChange={(c) => set({ cityId: c.cityId, cityLabel: c.label })}
+          error={errors.cityLabel}
         />
       ) : (
         <InputField label="Cidade" value={value.cityLabel} readOnly error={errors.cityLabel} />
       )}
-      {errors.cityLabel && (status === 'manual' || !value.cityId) && <p className="error-text small">{errors.cityLabel}</p>}
       <div className="span-2">
         <InputField label="Rua" autoComplete="address-line1" value={value.street} error={errors.street} onChange={(e) => set({ street: e.target.value })} />
       </div>
-      <InputField label="Número" value={value.number} error={errors.number} maxLength={20} onChange={(e) => set({ number: e.target.value })} />
+      <InputField id={numberId} label="Número" value={value.number} error={errors.number} maxLength={20} onChange={(e) => set({ number: e.target.value })} />
       <InputField label="Complemento" optional value={value.complement} maxLength={100} onChange={(e) => set({ complement: e.target.value })} />
       <InputField label="Bairro" value={value.neighborhood} error={errors.neighborhood} onChange={(e) => set({ neighborhood: e.target.value })} />
       {showReference && (

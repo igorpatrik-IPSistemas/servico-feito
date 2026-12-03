@@ -1,6 +1,9 @@
-import type { PriceType, ProfessionalStatus, Service } from './types';
+import type { BookingStatus, PriceType, ProfessionalStatus, Service } from './types';
 
 export const onlyDigits = (v: string) => v.replace(/\D/g, '');
+
+/** Minúsculas e sem acentos, para comparar nomes ("São Paulo" = "sao paulo"). */
+export const normalize = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 export function maskCpf(v: string) {
   const d = onlyDigits(v).slice(0, 11);
@@ -85,4 +88,25 @@ export function formatDate(iso: string) {
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+export const BOOKING_STATUS: Record<BookingStatus, { label: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' }> = {
+  AWAITING_RESPONSE: { label: 'Aguardando resposta', tone: 'yellow' },
+  ACCEPTED: { label: 'Aceito', tone: 'blue' },
+  REJECTED: { label: 'Recusado', tone: 'red' },
+  SCHEDULED: { label: 'Agendado', tone: 'blue' },
+  IN_PROGRESS: { label: 'Em andamento', tone: 'blue' },
+  AWAITING_CUSTOMER_CONFIRMATION: { label: 'Aguardando confirmação do cliente', tone: 'yellow' },
+  COMPLETED: { label: 'Concluído', tone: 'green' },
+  CANCELLED: { label: 'Cancelado', tone: 'gray' },
+};
+
+export function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Valor para <input type="datetime-local"> no horário local */
+export function toLocalInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

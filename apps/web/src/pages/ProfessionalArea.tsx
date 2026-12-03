@@ -21,9 +21,11 @@ import { centsToInput, maskPhone, onlyDigits, parseMoney, priceLabel, PRICE_TYPE
 import { useCategories, useDocumentTitle, useFetch } from '../lib/hooks';
 import { Link, useRouter } from '../lib/router';
 import type { OwnProfessional, PriceType, Service, Slot } from '../lib/types';
+import { BookingsList } from './Bookings';
 
-type TabId = 'perfil' | 'servicos' | 'fotos' | 'atendimento' | 'horarios' | 'enderecos' | 'seguranca';
+type TabId = 'solicitacoes' | 'perfil' | 'servicos' | 'fotos' | 'atendimento' | 'horarios' | 'enderecos' | 'seguranca';
 const TABS: { id: TabId; label: string }[] = [
+  { id: 'solicitacoes', label: 'Solicitações' },
   { id: 'perfil', label: 'Perfil' },
   { id: 'servicos', label: 'Serviços' },
   { id: 'fotos', label: 'Fotos' },
@@ -40,7 +42,7 @@ export default function ProfessionalArea() {
   useDocumentTitle('Área do profissional');
   const { reload: reloadMe } = useAuth();
   const { query, navigate } = useRouter();
-  const tab = (TABS.find((t) => t.id === query.get('aba'))?.id ?? 'perfil') as TabId;
+  const tab = (TABS.find((t) => t.id === query.get('aba'))?.id ?? (query.get('bemvindo') ? 'perfil' : 'solicitacoes')) as TabId;
   const { data: pro, setData, error, loading, reload } = useFetch(() => api.get<OwnProfessional>('/professionals/me'), []);
   const [resubmitting, setResubmitting] = useState(false);
 
@@ -111,6 +113,7 @@ export default function ProfessionalArea() {
       <Tabs tabs={TABS} active={tab} onChange={(t) => navigate(`/area-profissional?aba=${t}`, { replace: true, keepScroll: true })} />
 
       <div className="card tab-panel">
+        {tab === 'solicitacoes' && <BookingsList role="PROFESSIONAL" />}
         {tab === 'perfil' && <ProfileTab pro={pro} onSaved={update} readOnly={readOnly} />}
         {tab === 'servicos' && <ServicesTab pro={pro} onChanged={() => void reload()} readOnly={readOnly} />}
         {tab === 'fotos' && <PhotosTab pro={pro} onSaved={update} readOnly={readOnly} />}

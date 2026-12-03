@@ -151,3 +151,52 @@ export interface CepInfo {
   city: { id: number; name: string; isActive: boolean };
   state: { uf: string; name: string };
 }
+
+export type BookingStatus =
+  | 'AWAITING_RESPONSE'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'SCHEDULED'
+  | 'IN_PROGRESS'
+  | 'AWAITING_CUSTOMER_CONFIRMATION'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export interface BookingPerson {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+}
+
+export interface Booking {
+  id: string;
+  code: string;
+  status: BookingStatus;
+  description: string;
+  preferredDate: string | null;
+  scheduledFor: string | null;
+  wantsAvailabilityCheck: boolean;
+  agreedPriceCents: number | null;
+  cancelReason: string | null;
+  cancelledByRole: UserRole | null;
+  createdAt: string;
+  updatedAt: string;
+  service: { id: string; title: string; priceType: PriceType; priceCents: number | null } | null;
+  address: {
+    id: string;
+    label: string | null;
+    cep: string | null;
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string;
+    reference: string | null;
+    city: CityRef;
+  };
+  customer: { id: string; user: BookingPerson };
+  professional: { id: string; slug: string; profession: string; user: BookingPerson };
+  review: { id: string; rating: number } | null;
+  history?: { id: string; fromStatus: BookingStatus | null; toStatus: BookingStatus; note: string | null; createdAt: string; changedBy: { name: string; role: UserRole } | null }[];
+}
