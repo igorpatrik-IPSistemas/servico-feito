@@ -101,14 +101,16 @@ Prefixo: `/api/v1`. Autenticação: `Authorization: Bearer <accessToken>`.
 | GET/POST/PATCH | `/admin/administrators[/:id]` | super admin |
 | GET | `/admin/audit-logs` | admin |
 
-## Assistente de IA (Claude)
+## Assistente de IA (chat do site)
 
 Botão de chat em todas as páginas do site. O cliente descreve o que precisa e o assistente busca profissionais aprovados no banco, mostra serviços, preços, horários e avaliações, e leva ao perfil para contratar.
 
-- Rota: `POST /api/v1/assistant/chat` com `{ "messages": [{ "role": "user", "content": "..." }] }` (pública, limite de 12 perguntas/minuto por IP).
+- Rota: `POST /api/v1/assistant/chat` com `{ "messages": [{ "role": "user", "content": "..." }] }` (pública, limite de 10 perguntas/minuto por IP).
 - Código: `apps/api/src/assistant/assistant.module.ts` (API) e `apps/web/src/components/AssistantWidget.tsx` (site).
-- Ferramentas que o Claude pode usar (somente leitura, só dados públicos): `listar_categorias`, `buscar_cidades`, `buscar_profissionais`, `ver_profissional`.
-- Configuração: `ANTHROPIC_API_KEY` (crie em console.anthropic.com) e, opcional, `ANTHROPIC_MODEL` (padrão `claude-haiku-5-5`). Sem a chave, o resto da API funciona normalmente e o chat avisa que está indisponível.
+- Ferramentas que a IA pode usar (somente leitura, só dados públicos): `listar_categorias`, `buscar_cidades`, `buscar_profissionais`, `ver_profissional`.
+- Provedor padrão: **Groq, plano grátis** (sem cartão). Crie a chave em console.groq.com/keys e coloque em `AI_API_KEY`. Modelo: `AI_MODEL` (padrão `openai/gpt-oss-120b`).
+- Limites do plano grátis (confira os da sua conta em console.groq.com/settings/limits): por volta de 1.000 chamadas e 200 mil tokens por dia, 8 mil tokens por minuto. Cada pergunta usa de 1 a 4 chamadas. Ao passar do limite, o chat pede para tentar de novo em um minuto — nada é cobrado.
+- Para trocar de provedor, basta mudar `AI_API_URL`, `AI_API_KEY` e `AI_MODEL` (qualquer API no padrão OpenAI "chat completions").
 - A conversa não é gravada no banco; o histórico fica só no navegador.
 
 ## Publicação
