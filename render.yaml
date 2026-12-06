@@ -66,3 +66,8 @@ services:
         sync: false
       - key: SEED_ADMIN_PASSWORD
         sync: false
+      # Assistente de IA (Claude). Sem a chave, o resto da API funciona e o chat avisa que está indisponível.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5

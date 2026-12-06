@@ -101,6 +101,16 @@ Prefixo: `/api/v1`. Autenticação: `Authorization: Bearer <accessToken>`.
 | GET/POST/PATCH | `/admin/administrators[/:id]` | super admin |
 | GET | `/admin/audit-logs` | admin |
 
+## Assistente de IA (Claude)
+
+Botão de chat em todas as páginas do site. O cliente descreve o que precisa e o assistente busca profissionais aprovados no banco, mostra serviços, preços, horários e avaliações, e leva ao perfil para contratar.
+
+- Rota: `POST /api/v1/assistant/chat` com `{ "messages": [{ "role": "user", "content": "..." }] }` (pública, limite de 12 perguntas/minuto por IP).
+- Código: `apps/api/src/assistant/assistant.module.ts` (API) e `apps/web/src/components/AssistantWidget.tsx` (site).
+- Ferramentas que o Claude pode usar (somente leitura, só dados públicos): `listar_categorias`, `buscar_cidades`, `buscar_profissionais`, `ver_profissional`.
+- Configuração: `ANTHROPIC_API_KEY` (crie em console.anthropic.com) e, opcional, `ANTHROPIC_MODEL` (padrão `claude-haiku-5-5`). Sem a chave, o resto da API funciona normalmente e o chat avisa que está indisponível.
+- A conversa não é gravada no banco; o histórico fica só no navegador.
+
 ## Publicação
 
 Passo a passo completo em [`docs/PUBLICACAO.md`](docs/PUBLICACAO.md): site e e-mail no DirectAdmin, API no Render (`render.yaml` pronto), banco e fotos no Supabase.

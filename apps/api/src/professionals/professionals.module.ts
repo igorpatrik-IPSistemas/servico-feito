@@ -192,5 +192,6 @@ export class PublicProfessionalsController {
   // A ordem importa: /professionals/me precisa ser registrado antes de /professionals/:slug
   controllers: [MyProfessionalController, PublicProfessionalsController],
   providers: [ProfessionalsService, AddressesService],
+  exports: [ProfessionalsService],
 })
 export class ProfessionalsModule {}
