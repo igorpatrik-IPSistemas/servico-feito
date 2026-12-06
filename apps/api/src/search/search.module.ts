@@ -160,5 +160,6 @@ export class SearchController {
   imports: [LocationsModule],
   controllers: [SearchController],
   providers: [SearchService],
+  exports: [SearchService],
 })
 export class SearchModule {}

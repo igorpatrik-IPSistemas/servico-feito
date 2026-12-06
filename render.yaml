@@ -66,3 +66,10 @@ services:
         sync: false
       - key: SEED_ADMIN_PASSWORD
         sync: false
+      # Assistente de IA (Groq, plano grátis). Sem a chave, o resto da API funciona e o chat avisa que está indisponível.
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: openai/gpt-oss-120b
+      - key: AI_API_URL
+        value: https://api.groq.com/openai/v1/chat/completions

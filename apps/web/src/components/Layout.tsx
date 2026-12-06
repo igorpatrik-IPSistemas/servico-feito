@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { homeFor, useAuth } from '../lib/auth';
 import { Link, useRouter } from '../lib/router';
+import { AssistantWidget } from './AssistantWidget';
 import { Avatar } from './ui';
 
 /** Logomarca oficial (PNG com fundo transparente). A versão clara é para fundos escuros. */
@@ -104,6 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <Header />
       <main id="conteudo">{children}</main>
       <Footer />
+      <AssistantWidget />
     </>
   );
 }
