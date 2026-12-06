@@ -92,8 +92,13 @@ type ChatMessage =
   | { role: 'assistant'; content: string; tool_calls?: ToolCall[] }
   | { role: 'tool'; tool_call_id: string; name: string; content: string };
 
+interface CompletionMessage {
+  content: string | null;
+  tool_calls?: ToolCall[];
+}
+
 interface CompletionResponse {
-  choices: { message: { content: string | null; tool_calls?: ToolCall[] }; finish_reason: string }[];
+  choices: { message: CompletionMessage; finish_reason: string }[];
 }
 
 /** Cartão de profissional que o site mostra abaixo da resposta. */
@@ -279,7 +284,7 @@ export class AssistantService {
     ].join('\n');
   }
 
-  private async complete(messages: ChatMessage[], forceAnswer: boolean, retried = false) {
+  private async complete(messages: ChatMessage[], forceAnswer: boolean, retried = false): Promise<CompletionMessage> {
     const body: Record<string, unknown> = {
       model: this.model,
       messages,
