@@ -1,6 +1,7 @@
 # Gera o build do site (apps/web/dist) no GitHub, sem precisar rodar nada no computador.
-# Depois de cada execução: aba Actions → execução mais recente → "Artifacts" → site-dist (zip).
-# Descompacte e envie TODO o conteúdo para public_html no DirectAdmin (inclusive o .htaccess).
+# O zip fica sempre no mesmo link (funciona no celular, logado no GitHub):
+#   https://github.com/igorpatrik-IPSistemas/servico-feito/releases/tag/site-latest
+# No DirectAdmin: File Manager → public_html → envie o zip → Extract (inclui o .htaccess).
 #
 # A URL da API vem da variável do repositório VITE_API_URL
 # (Settings → Secrets and variables → Actions → Variables). Sem ela, usa o endereço do Render.
@@ -15,6 +16,9 @@ on:
       - 'apps/api/**'
       - '.github/workflows/build-site.yml'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   site:
@@ -40,6 +44,18 @@ jobs:
           path: apps/web/dist/
           include-hidden-files: true
           retention-days: 30
+      - name: Publica o zip na release "site-latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && zip -qr ../site-dist.zip . && cd ..
+          NOTES="Build do site gerado em $(date -u '+%d/%m/%Y %H:%M') UTC a partir do commit ${GITHUB_SHA::7} (branch ${GITHUB_REF_NAME}). API: ${VITE_API_URL}"
+          if gh release view site-latest >/dev/null 2>&1; then
+            gh release upload site-latest site-dist.zip --clobber
+            gh release edit site-latest --notes "$NOTES"
+          else
+            gh release create site-latest site-dist.zip --title "Site — último build" --notes "$NOTES" --prerelease
+          fi
 
   api:
     name: API (checagem de tipos)
