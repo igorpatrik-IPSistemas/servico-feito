@@ -1840,3 +1840,42 @@ fieldset {
   background: #1ebe5b;
   color: #fff;
 }
+
+/* ---------------------------------------------------------------------------
+   Assinatura do profissional
+   --------------------------------------------------------------------------- */
+.subscription-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 2px solid var(--gray-200);
+  border-radius: 12px;
+  background: #fff;
+}
+.plan-card.current {
+  border-color: var(--blue-600);
+}
+.plan-card .btn {
+  margin-top: auto;
+}
+.plan-price {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.plan-price .small {
+  font-weight: 400;
+  margin-left: 2px;
+}

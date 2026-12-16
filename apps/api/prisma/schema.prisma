@@ -121,6 +121,29 @@ enum NotificationType {
   BOOKING_CANCELLED
   NEW_REVIEW
   NEW_MESSAGE
+  SUBSCRIPTION_ACTIVATED
+  SUBSCRIPTION_OVERDUE
+  SUBSCRIPTION_SUSPENDED
+  SUBSCRIPTION_CANCELLED
+}
+
+/// Situação da assinatura do profissional (mensalidade paga pelo Asaas).
+/// O que vale para aparecer nas buscas é subscriptionActiveUntil; o status é informativo.
+enum SubscriptionStatus {
+  NONE
+  PENDING
+  ACTIVE
+  OVERDUE
+  SUSPENDED
+  CANCELLED
+}
+
+/// Ciclos aceitos pelo Asaas
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  SEMIANNUALLY
+  YEARLY
 }
 
 enum DevicePlatform {
@@ -201,10 +224,16 @@ model Professional {
   completedJobs Int                @default(0)
   /// Menor preço entre os serviços ativos (centavos) — mantido pela API, usado para ordenar a busca.
   minPriceCents Int?
+  /// Assinatura (Asaas): cliente no Asaas, situação e até quando o perfil fica ativo
+  asaasCustomerId         String?            @db.VarChar(40)
+  subscriptionStatus      SubscriptionStatus @default(NONE)
+  subscriptionActiveUntil DateTime?
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 
   categories    ProfessionalCategory[]
+  subscriptions        Subscription[]
+  subscriptionPayments SubscriptionPayment[]
   services      ProfessionalService[]
   portfolio     PortfolioItem[]
   serviceAreas  ServiceArea[]
@@ -217,6 +246,7 @@ model Professional {
   @@index([baseCityId])
   @@index([ratingAvg, ratingCount])
   @@index([minPriceCents])
+  @@index([subscriptionActiveUntil])
   @@map("professionals")
 }
 
@@ -587,6 +617,86 @@ model Report {
   @@index([status, createdAt])
   @@index([targetUserId])
   @@map("reports")
+}
+
+// -----------------------------------------------------------------------------
+// ASSINATURA DOS PROFISSIONAIS (ASAAS)
+// -----------------------------------------------------------------------------
+
+/// Planos que o profissional pode assinar. Os planos iniciais são criados em prisma/sql/constraints.sql.
+model SubscriptionPlan {
+  id          Int          @id @default(autoincrement())
+  name        String       @db.VarChar(60)
+  description String?      @db.VarChar(300)
+  priceCents  Int
+  cycle       BillingCycle @default(MONTHLY)
+  isActive    Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  subscriptions Subscription[]
+
+  @@index([isActive, sortOrder])
+  @@map("subscription_plans")
+}
+
+/// Uma assinatura criada no Asaas. Trocar de plano cancela a anterior e cria outra.
+model Subscription {
+  id                  String             @id @default(uuid()) @db.Uuid
+  professionalId      String             @db.Uuid
+  professional        Professional       @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  planId              Int?
+  plan                SubscriptionPlan?  @relation(fields: [planId], references: [id])
+  asaasSubscriptionId String             @unique @db.VarChar(40)
+  status              SubscriptionStatus @default(PENDING)
+  priceCents          Int
+  cycle               BillingCycle
+  nextDueDate         DateTime?          @db.Date
+  cancelledAt         DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  payments SubscriptionPayment[]
+
+  @@index([professionalId, status])
+  @@map("subscriptions")
+}
+
+/// Cobranças geradas pelo Asaas para cada ciclo da assinatura.
+model SubscriptionPayment {
+  id             String       @id @default(uuid()) @db.Uuid
+  subscriptionId String       @db.Uuid
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  professionalId String       @db.Uuid
+  professional   Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  asaasPaymentId String       @unique @db.VarChar(40)
+  valueCents     Int
+  /// Status do Asaas: PENDING, RECEIVED, CONFIRMED, OVERDUE, REFUNDED…
+  status         String       @db.VarChar(40)
+  /// PIX, BOLETO, CREDIT_CARD ou UNDEFINED
+  billingType    String?      @db.VarChar(20)
+  dueDate        DateTime     @db.Date
+  paidAt         DateTime?
+  invoiceUrl     String?
+  /// Quando esta cobrança estendeu o período ativo (evita contar duas vezes)
+  creditedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([professionalId, dueDate])
+  @@map("subscription_payments")
+}
+
+/// Eventos de webhook já processados (o Asaas pode reenviar o mesmo evento).
+model AsaasWebhookEvent {
+  id        String   @id @db.VarChar(120)
+  event     String   @db.VarChar(60)
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("asaas_webhook_events")
 }
 
 // -----------------------------------------------------------------------------

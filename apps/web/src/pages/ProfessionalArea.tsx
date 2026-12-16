@@ -20,10 +20,11 @@ import { useAuth } from '../lib/auth';
 import { centsToInput, maskPhone, onlyDigits, parseMoney, priceLabel, PRICE_TYPE_LABEL, STATUS_LABEL, WEEKDAYS } from '../lib/format';
 import { useCategories, useDocumentTitle, useFetch } from '../lib/hooks';
 import { Link, useRouter } from '../lib/router';
-import type { OwnProfessional, PriceType, Service, Slot } from '../lib/types';
+import type { MySubscription, OwnProfessional, PriceType, Service, Slot } from '../lib/types';
 import { BookingsList } from './Bookings';
+import { SubscriptionTab } from './SubscriptionTab';
 
-type TabId = 'solicitacoes' | 'perfil' | 'servicos' | 'fotos' | 'atendimento' | 'horarios' | 'enderecos' | 'seguranca';
+type TabId = 'solicitacoes' | 'perfil' | 'servicos' | 'fotos' | 'atendimento' | 'horarios' | 'assinatura' | 'enderecos' | 'seguranca';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'solicitacoes', label: 'Solicitações' },
   { id: 'perfil', label: 'Perfil' },
@@ -31,6 +32,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'fotos', label: 'Fotos' },
   { id: 'atendimento', label: 'Onde atendo' },
   { id: 'horarios', label: 'Horários' },
+  { id: 'assinatura', label: 'Assinatura' },
   { id: 'enderecos', label: 'Endereços' },
   { id: 'seguranca', label: 'Segurança' },
 ];
@@ -45,6 +47,8 @@ export default function ProfessionalArea() {
   const tab = (TABS.find((t) => t.id === query.get('aba'))?.id ?? (query.get('bemvindo') ? 'perfil' : 'solicitacoes')) as TabId;
   const { data: pro, setData, error, loading, reload } = useFetch(() => api.get<OwnProfessional>('/professionals/me'), []);
   const [resubmitting, setResubmitting] = useState(false);
+  const subscription = useFetch(() => api.get<MySubscription>('/subscriptions/me'), []);
+  const sub = subscription.data;
 
   if (loading && !pro) return <Spinner />;
   if (error || !pro) return <div className="container section"><Alert kind="error">{error ?? 'Não foi possível carregar seu perfil.'}</Alert></div>;
@@ -104,6 +108,18 @@ export default function ProfessionalArea() {
           </Button>
         </Alert>
       )}
+      {pro.status === 'APPROVED' && sub && !sub.active && tab !== 'assinatura' && (
+        <Alert kind={sub.required ? 'warning' : 'info'} title={sub.required ? 'Assinatura pendente' : 'Ative sua assinatura'}>
+          <p>
+            {sub.required
+              ? 'Seu perfil não aparece nas buscas e você não pode aceitar novos pedidos enquanto a assinatura não estiver em dia.'
+              : 'Assine um plano para manter seu perfil ativo no Serviço Feito.'}
+          </p>
+          <Button size="sm" onClick={() => navigate('/area-profissional?aba=assinatura', { replace: true, keepScroll: true })}>
+            {sub.openInvoiceUrl ? 'Pagar agora' : 'Ver planos'}
+          </Button>
+        </Alert>
+      )}
       {readOnly && (
         <Alert kind="error" title={pro.status === 'SUSPENDED' ? 'Conta suspensa' : 'Conta desativada'}>
           Motivo: {pro.statusReason ?? 'não informado'}. Seu perfil não aparece nas buscas e as alterações estão bloqueadas. Em caso de dúvida, fale com o suporte.
@@ -119,6 +135,14 @@ export default function ProfessionalArea() {
         {tab === 'fotos' && <PhotosTab pro={pro} onSaved={update} readOnly={readOnly} />}
         {tab === 'atendimento' && <AreasTab pro={pro} onSaved={update} readOnly={readOnly} />}
         {tab === 'horarios' && <ScheduleTab pro={pro} onSaved={update} readOnly={readOnly} />}
+        {tab === 'assinatura' &&
+          (sub ? (
+            <SubscriptionTab proStatus={pro.status} data={sub} onChanged={() => void subscription.reload()} />
+          ) : subscription.error ? (
+            <Alert kind="error">{subscription.error}</Alert>
+          ) : (
+            <Spinner />
+          ))}
         {tab === 'enderecos' && <AddressesManager basePath="/professionals/me" readOnly={readOnly} />}
         {tab === 'seguranca' && <SecurityPanel />}
       </div>

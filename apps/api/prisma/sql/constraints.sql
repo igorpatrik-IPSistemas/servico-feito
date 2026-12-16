@@ -51,3 +51,21 @@ CREATE INDEX IF NOT EXISTS users_name_trgm_idx ON users USING gin (name gin_trgm
 CREATE INDEX IF NOT EXISTS professionals_profession_trgm_idx ON professionals USING gin (profession gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS professional_services_title_trgm_idx ON professional_services USING gin (title gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS addresses_neighborhood_trgm_idx ON addresses USING gin (neighborhood gin_trgm_ops);
+
+-- -----------------------------------------------------------------------------
+-- Assinatura dos profissionais (Asaas)
+-- -----------------------------------------------------------------------------
+
+-- O Asaas não aceita cobranças abaixo de R$ 5,00
+ALTER TABLE subscription_plans DROP CONSTRAINT IF EXISTS subscription_plans_price_check;
+ALTER TABLE subscription_plans ADD CONSTRAINT subscription_plans_price_check CHECK ("priceCents" >= 500);
+
+-- Planos iniciais (só são criados se a tabela estiver vazia; depois edite os valores à vontade)
+INSERT INTO subscription_plans (name, description, "priceCents", cycle, "isActive", "sortOrder", "updatedAt")
+SELECT v.name, v.description, v.price, v.cycle::"BillingCycle", true, v.sort, now()
+FROM (VALUES
+  ('Mensal',     'Perfil visível nas buscas e recebimento de pedidos.',  2990, 'MONTHLY',   1),
+  ('Trimestral', 'O mesmo benefício, pagando a cada 3 meses.',           7990, 'QUARTERLY', 2),
+  ('Anual',      'Equivale a 2 meses grátis.',                          29900, 'YEARLY',    3)
+) AS v(name, description, price, cycle, sort)
+WHERE NOT EXISTS (SELECT 1 FROM subscription_plans);

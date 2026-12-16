@@ -211,3 +211,47 @@ export interface PublicReview {
   customerAvatarUrl: string | null;
   serviceTitle: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Assinatura do profissional (Asaas)
+// ---------------------------------------------------------------------------
+
+export type BillingCycle = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'YEARLY';
+export type SubscriptionStatus = 'NONE' | 'PENDING' | 'ACTIVE' | 'OVERDUE' | 'SUSPENDED' | 'CANCELLED';
+
+export interface SubscriptionPlan {
+  id: number;
+  name: string;
+  description: string | null;
+  priceCents: number;
+  cycle: BillingCycle;
+}
+
+export interface SubscriptionPaymentRow {
+  asaasPaymentId: string;
+  valueCents: number;
+  status: string;
+  billingType: string | null;
+  dueDate: string;
+  paidAt: string | null;
+  invoiceUrl: string | null;
+}
+
+export interface MySubscription {
+  required: boolean;
+  configured: boolean;
+  sandbox: boolean;
+  active: boolean;
+  status: SubscriptionStatus;
+  activeUntil: string | null;
+  subscription: {
+    id: string;
+    status: SubscriptionStatus;
+    priceCents: number;
+    cycle: BillingCycle;
+    nextDueDate: string | null;
+    plan: { id: number; name: string } | null;
+  } | null;
+  openInvoiceUrl: string | null;
+  payments: SubscriptionPaymentRow[];
+}
