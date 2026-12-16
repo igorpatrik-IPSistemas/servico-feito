@@ -36,7 +36,7 @@ export function SubscriptionTab({ proStatus, data, onChanged }: { proStatus: Pro
   const [doc, setDoc] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
 
-  const status = data.active && data.status !== 'CANCELLED' ? 'ACTIVE' : data.status;
+  const status = data.active && data.status !== 'CANCELLED' && data.status !== 'TRIAL' ? 'ACTIVE' : data.status;
   const badge = SUBSCRIPTION_STATUS[status];
   const currentPlanId = data.subscription?.plan?.id ?? null;
   const canSubscribe = proStatus === 'APPROVED' && data.configured;
@@ -45,8 +45,13 @@ export function SubscriptionTab({ proStatus, data, onChanged }: { proStatus: Pro
     setBusy(`plan-${planId}`);
     setMsg(null);
     try {
-      const res = await api.post<{ invoiceUrl: string | null; alreadySubscribed: boolean }>('/subscriptions/me', { planId, cpfCnpj });
+      const res = await api.post<{ invoiceUrl: string | null; alreadySubscribed?: boolean; trial?: boolean }>('/subscriptions/me', { planId, cpfCnpj });
       setAskDoc(null);
+      if (res.trial) {
+        setMsg({ kind: 'success', text: 'Teste grátis ativado! Seu perfil está liberado. Antes do fim do teste, escolha um plano para continuar.' });
+        onChanged();
+        return;
+      }
       if (res.invoiceUrl) {
         setMsg({ kind: 'info', text: 'Abrindo a fatura para pagamento…' });
         window.location.assign(res.invoiceUrl);
@@ -131,7 +136,7 @@ export function SubscriptionTab({ proStatus, data, onChanged }: { proStatus: Pro
           )}
           {data.activeUntil && (
             <div>
-              <div className="muted small">{data.active ? 'Perfil ativo até' : 'Ficou ativo até'}</div>
+              <div className="muted small">{data.status === 'TRIAL' && data.active ? 'Teste grátis até' : data.active ? 'Perfil ativo até' : 'Ficou ativo até'}</div>
               <b>{formatDate(data.activeUntil)}</b>
             </div>
           )}
@@ -145,6 +150,11 @@ export function SubscriptionTab({ proStatus, data, onChanged }: { proStatus: Pro
 
         {data.required && !data.active && proStatus === 'APPROVED' && (
           <p className="muted">Enquanto a assinatura não estiver em dia, seu perfil não aparece nas buscas e você não pode aceitar novos pedidos.</p>
+        )}
+        {data.status === 'TRIAL' && data.active && (
+          <p className="muted">
+            Você está no teste grátis. Escolha um plano abaixo: a primeira cobrança só vence quando o teste acabar.
+          </p>
         )}
         {!data.required && !data.active && proStatus === 'APPROVED' && (
           <p className="muted">Assine um plano para manter seu perfil ativo no Serviço Feito.</p>
@@ -180,6 +190,29 @@ export function SubscriptionTab({ proStatus, data, onChanged }: { proStatus: Pro
       {plans && plans.length > 0 && (
         <div className="plan-grid">
           {plans.map((p) => {
+            if (p.priceCents === 0) {
+              if (!data.trialAvailable && data.status !== 'TRIAL') return null; // já usado e encerrado: some da lista
+              const onTrial = data.status === 'TRIAL' && data.active;
+              return (
+                <div key={p.id} className={onTrial ? 'plan-card current' : 'plan-card'}>
+                  <b>{p.name}</b>
+                  <div className="plan-price">
+                    Grátis
+                    <span className="muted small">por {p.trialDays} dias</span>
+                  </div>
+                  {p.description && <p className="muted small">{p.description}</p>}
+                  <Button
+                    block
+                    variant={onTrial ? 'secondary' : 'success'}
+                    disabled={proStatus !== 'APPROVED' || !data.trialAvailable || (busy !== null && busy !== `plan-${p.id}`)}
+                    loading={busy === `plan-${p.id}`}
+                    onClick={() => void subscribe(p.id)}
+                  >
+                    {onTrial ? 'Teste em andamento' : 'Começar teste grátis'}
+                  </Button>
+                </div>
+              );
+            }
             const current = p.id === currentPlanId && data.subscription?.status !== 'CANCELLED';
             return (
               <div key={p.id} className={current ? 'plan-card current' : 'plan-card'}>

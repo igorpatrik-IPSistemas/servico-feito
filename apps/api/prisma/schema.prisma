@@ -131,6 +131,7 @@ enum NotificationType {
 /// O que vale para aparecer nas buscas é subscriptionActiveUntil; o status é informativo.
 enum SubscriptionStatus {
   NONE
+  TRIAL
   PENDING
   ACTIVE
   OVERDUE
@@ -228,6 +229,8 @@ model Professional {
   asaasCustomerId         String?            @db.VarChar(40)
   subscriptionStatus      SubscriptionStatus @default(NONE)
   subscriptionActiveUntil DateTime?
+  /// Quando usou o teste grátis (só uma vez por profissional)
+  trialUsedAt             DateTime?
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @updatedAt
 
@@ -630,6 +633,8 @@ model SubscriptionPlan {
   description String?      @db.VarChar(300)
   priceCents  Int
   cycle       BillingCycle @default(MONTHLY)
+  /// Plano de teste grátis: preço 0 e a quantidade de dias liberados (não passa pelo Asaas)
+  trialDays   Int?
   isActive    Boolean      @default(true)
   sortOrder   Int          @default(0)
   createdAt   DateTime     @default(now())

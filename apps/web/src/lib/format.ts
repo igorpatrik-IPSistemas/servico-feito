@@ -125,6 +125,7 @@ export const CYCLE_SUFFIX: Record<BillingCycle, string> = {
 
 export const SUBSCRIPTION_STATUS: Record<SubscriptionStatus, { label: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' }> = {
   NONE: { label: 'Sem assinatura', tone: 'gray' },
+  TRIAL: { label: 'Teste grátis', tone: 'blue' },
   PENDING: { label: 'Aguardando pagamento', tone: 'yellow' },
   ACTIVE: { label: 'Ativa', tone: 'green' },
   OVERDUE: { label: 'Em atraso', tone: 'red' },

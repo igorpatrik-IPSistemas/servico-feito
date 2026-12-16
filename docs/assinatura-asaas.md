@@ -12,6 +12,7 @@ O profissional paga uma mensalidade (ou um plano trimestral ou anual) pelo Asaas
 | Passou do prazo sem pagar | Com `SUBSCRIPTION_REQUIRED=true`, o perfil sai das buscas, o perfil público fica oculto, clientes não conseguem enviar pedidos e o profissional não consegue aceitar pedidos |
 | Estorno ou contestação | "Suspensa" e o perfil sai do ar na hora |
 | O profissional cancelou a renovação | "Cancelada". O perfil vale até o fim do período já pago |
+| Usou o **teste grátis** | "Teste grátis". O perfil fica ativo por 30 dias, sem cobrança. Cada profissional só pode usar uma vez, e só antes da primeira assinatura paga. Se assinar um plano durante o teste, a 1ª cobrança vence no fim do teste |
 | O admin clicou em "Liberar acesso" | O perfil fica ativo até a data escolhida, sem cobrança. A ação fica registrada na auditoria |
 
 O que decide se o perfil está no ar é o campo `professionals.subscriptionActiveUntil`. O status é só informativo.
@@ -52,5 +53,7 @@ O que decide se o perfil está no ar é o campo `professionals.subscriptionActiv
 5. **Produção:** troque `ASAAS_API_URL` para `https://api.asaas.com/v3` e use a chave da conta real. Cadastre o webhook também na conta de produção.
 6. **Profissionais atuais:** antes de ligar a cobrança, use "Liberar acesso" no painel admin para dar um prazo a quem já está cadastrado.
 7. **Ligar a cobrança:** mude `SUBSCRIPTION_REQUIRED` para `true`. A partir daí, quem não estiver em dia sai das buscas.
+
+O plano **Teste grátis** (`priceCents = 0`, `trialDays = 30`) é criado automaticamente. Para mudar a duração, altere `trialDays`. Para desligar o teste, marque `isActive = false`.
 
 Os valores dos planos podem ser alterados direto na tabela `subscription_plans` (no Supabase, Table Editor). `priceCents` é o preço em centavos. Para tirar um plano da tela, marque `isActive = false`.

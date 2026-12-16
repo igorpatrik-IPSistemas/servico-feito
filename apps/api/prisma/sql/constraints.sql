@@ -56,9 +56,10 @@ CREATE INDEX IF NOT EXISTS addresses_neighborhood_trgm_idx ON addresses USING gi
 -- Assinatura dos profissionais (Asaas)
 -- -----------------------------------------------------------------------------
 
--- O Asaas não aceita cobranças abaixo de R$ 5,00
+-- O Asaas não aceita cobranças abaixo de R$ 5,00. A exceção é o plano de teste grátis (preço 0 + dias de teste).
 ALTER TABLE subscription_plans DROP CONSTRAINT IF EXISTS subscription_plans_price_check;
-ALTER TABLE subscription_plans ADD CONSTRAINT subscription_plans_price_check CHECK ("priceCents" >= 500);
+ALTER TABLE subscription_plans ADD CONSTRAINT subscription_plans_price_check
+  CHECK ("priceCents" >= 500 OR ("priceCents" = 0 AND "trialDays" BETWEEN 1 AND 365));
 
 -- Planos iniciais (só são criados se a tabela estiver vazia; depois edite os valores à vontade)
 INSERT INTO subscription_plans (name, description, "priceCents", cycle, "isActive", "sortOrder", "updatedAt")
@@ -69,3 +70,8 @@ FROM (VALUES
   ('Anual',      'Equivale a 2 meses grátis.',                          29900, 'YEARLY',    3)
 ) AS v(name, description, price, cycle, sort)
 WHERE NOT EXISTS (SELECT 1 FROM subscription_plans);
+
+-- Teste grátis de 30 dias (criado uma vez; para desligar, marque "isActive" = false)
+INSERT INTO subscription_plans (name, description, "priceCents", cycle, "trialDays", "isActive", "sortOrder", "updatedAt")
+SELECT 'Teste grátis', 'Experimente por 30 dias sem pagar nada. Pode ser usado uma vez.', 0, 'MONTHLY'::"BillingCycle", 30, true, 0, now()
+WHERE NOT EXISTS (SELECT 1 FROM subscription_plans WHERE "priceCents" = 0);
