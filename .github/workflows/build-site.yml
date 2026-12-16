@@ -1,0 +1,73 @@
+# Gera o build do site (apps/web/dist) no GitHub, sem precisar rodar nada no computador.
+# O zip fica sempre no mesmo link (funciona no celular, logado no GitHub):
+#   https://github.com/igorpatrik-IPSistemas/servico-feito/releases/tag/site-latest
+# No DirectAdmin: File Manager → public_html → envie o zip → Extract (inclui o .htaccess).
+#
+# A URL da API vem da variável do repositório VITE_API_URL
+# (Settings → Secrets and variables → Actions → Variables). Sem ela, usa o endereço do Render.
+
+name: Build do site
+
+on:
+  push:
+    branches: [main, 'build/**']
+    paths:
+      - 'apps/web/**'
+      - 'apps/api/**'
+      - '.github/workflows/build-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  site:
+    name: Site (build para o DirectAdmin)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://servico-feito-api.onrender.com/api/v1' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Confere os arquivos gerados
+        run: test -f dist/index.html && test -f dist/.htaccess && ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: apps/web/dist/
+          include-hidden-files: true
+          retention-days: 30
+      - name: Publica o zip na release "site-latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && zip -qr ../site-dist.zip . && cd ..
+          NOTES="Build do site gerado em $(date -u '+%d/%m/%Y %H:%M') UTC a partir do commit ${GITHUB_SHA::7} (branch ${GITHUB_REF_NAME}). API: ${VITE_API_URL}"
+          if gh release view site-latest >/dev/null 2>&1; then
+            gh release upload site-latest site-dist.zip --clobber
+            gh release edit site-latest --notes "$NOTES"
+          else
+            gh release create site-latest site-dist.zip --title "Site — último build" --notes "$NOTES" --prerelease
+          fi
+
+  api:
+    name: API (checagem de tipos)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npm run typecheck
