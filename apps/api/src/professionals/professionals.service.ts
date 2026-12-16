@@ -14,6 +14,7 @@ import {
   UpdateMyProfessionalDto,
   UpdateServiceDto,
 } from './dto/professional.dto';
+import { activeSubscriptionWhere } from '../subscriptions/subscription.util';
 
 const MAX_SERVICES = 30;
 const MAX_PORTFOLIO = 20;
@@ -43,7 +44,7 @@ export class ProfessionalsService {
   /** Só profissionais APROVADOS com conta ativa aparecem publicamente (regra 8). */
   async getPublicProfile(slug: string) {
     const professional = await this.prisma.professional.findFirst({
-      where: { slug, status: ProfessionalStatus.APPROVED, user: { status: UserStatus.ACTIVE, deletedAt: null } },
+      where: { slug, status: ProfessionalStatus.APPROVED, ...activeSubscriptionWhere(), user: { status: UserStatus.ACTIVE, deletedAt: null } },
       select: publicProfessionalSelect,
     });
     if (!professional) throw new NotFoundException('Profissional não encontrado.');
@@ -53,7 +54,7 @@ export class ProfessionalsService {
   /** Avaliações visíveis no perfil público. Do cliente, só o primeiro nome e a inicial do sobrenome. */
   async getPublicReviews(slug: string, page: number, pageSize: number) {
     const professional = await this.prisma.professional.findFirst({
-      where: { slug, status: ProfessionalStatus.APPROVED, user: { status: UserStatus.ACTIVE, deletedAt: null } },
+      where: { slug, status: ProfessionalStatus.APPROVED, ...activeSubscriptionWhere(), user: { status: UserStatus.ACTIVE, deletedAt: null } },
       select: { id: true },
     });
     if (!professional) throw new NotFoundException('Profissional não encontrado.');

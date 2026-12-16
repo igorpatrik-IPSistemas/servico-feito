@@ -9,6 +9,7 @@ import { onlyDigits } from '../common/utils/br.util';
 import { DigitsOnly, Trim } from '../common/validators/br.validators';
 import { LocationsModule, LocationsService } from '../locations/locations.module';
 import { PrismaService } from '../prisma/prisma.service';
+import { activeSubscriptionWhere } from '../subscriptions/subscription.util';
 
 export const SEARCH_SORTS = ['relevance', 'rating', 'reviews', 'price_asc', 'price_desc', 'newest'] as const;
 type SearchSort = (typeof SEARCH_SORTS)[number];
@@ -110,9 +111,11 @@ export class SearchService {
 
     if (query.available) and.push({ isAvailable: true });
 
-    // Regra 8: só aprovados com conta ativa aparecem nas buscas.
+    // Regra 8: só aprovados com conta ativa aparecem nas buscas
+    // (e, com SUBSCRIPTION_REQUIRED=true, só quem está com a assinatura em dia).
     const where: Prisma.ProfessionalWhereInput = {
       status: ProfessionalStatus.APPROVED,
+      ...activeSubscriptionWhere(),
       user: { status: UserStatus.ACTIVE, deletedAt: null },
       AND: and,
     };

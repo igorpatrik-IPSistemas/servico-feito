@@ -118,6 +118,8 @@ export class AdminProfessionalsService {
           ratingAvg: true,
           ratingCount: true,
           completedJobs: true,
+          subscriptionStatus: true,
+          subscriptionActiveUntil: true,
           createdAt: true,
           baseCity: { select: { id: true, name: true, state: { select: { uf: true } } } },
           user: { select: { id: true, name: true, email: true, phone: true, status: true, avatarUrl: true } },

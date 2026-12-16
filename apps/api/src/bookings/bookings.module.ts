@@ -26,6 +26,7 @@ import { Trim } from '../common/validators/br.validators';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService, Tx } from '../prisma/prisma.service';
+import { canWork } from '../subscriptions/subscription.util';
 
 // -----------------------------------------------------------------------------
 // DTOs
@@ -219,13 +220,15 @@ export class BookingsService {
     const customerId = user.customerId!;
     const professional = await this.prisma.professional.findUnique({
       where: { id: dto.professionalId },
-      select: { id: true, status: true, isAvailable: true, user: { select: { id: true, status: true, deletedAt: true, email: true, name: true } } },
+      select: { id: true, status: true, isAvailable: true, subscriptionActiveUntil: true, user: { select: { id: true, status: true, deletedAt: true, email: true, name: true } } },
     });
     // Regra 3: só profissionais aprovados, ativos e disponíveis
     if (!professional || professional.status !== ProfessionalStatus.APPROVED || professional.user.status !== UserStatus.ACTIVE || professional.user.deletedAt) {
       throw new NotFoundException('Profissional não encontrado ou indisponível.');
     }
-    if (!professional.isAvailable) throw new ConflictException('Este profissional não está aceitando novos serviços no momento.');
+    if (!professional.isAvailable || !canWork(professional.subscriptionActiveUntil)) {
+      throw new ConflictException('Este profissional não está aceitando novos serviços no momento.');
+    }
     if (professional.user.id === user.id) throw new BadRequestException('Você não pode contratar a si mesmo.');
 
     const address = await this.prisma.address.findFirst({ where: { id: dto.addressId, userId: user.id, deletedAt: null } });
@@ -321,10 +324,14 @@ export class BookingsService {
       where: { id, ...this.ownerFilter(user) },
       include: {
         customer: { select: { user: { select: { id: true, name: true, email: true } } } },
-        professional: { select: { id: true, user: { select: { id: true, name: true, email: true } } } },
+        professional: { select: { id: true, subscriptionActiveUntil: true, user: { select: { id: true, name: true, email: true } } } },
       },
     });
     if (!booking) throw new NotFoundException('Contratação não encontrada.');
+    // Com a assinatura obrigatória, o profissional precisa estar em dia para aceitar novos pedidos
+    if (action === 'accept' && !canWork(booking.professional.subscriptionActiveUntil)) {
+      throw new ForbiddenException('Sua assinatura não está em dia. Regularize na aba "Assinatura" para aceitar pedidos.');
+    }
     if (!rule.from.includes(booking.status)) {
       throw new ConflictException(`Não é possível fazer isso com uma contratação ${STATUS_PT[booking.status]}.`);
     }

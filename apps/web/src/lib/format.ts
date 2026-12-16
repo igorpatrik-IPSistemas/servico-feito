@@ -1,4 +1,4 @@
-import type { BookingStatus, PriceType, ProfessionalStatus, Service } from './types';
+import type { BillingCycle, BookingStatus, PriceType, ProfessionalStatus, Service, SubscriptionStatus } from './types';
 
 export const onlyDigits = (v: string) => v.replace(/\D/g, '');
 
@@ -110,3 +110,24 @@ export function toLocalInput(d: Date) {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** Datas "só dia" vindas do banco (ex.: vencimento) — evita mostrar o dia anterior por causa do fuso. */
+export function formatDay(iso: string) {
+  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+export const CYCLE_SUFFIX: Record<BillingCycle, string> = {
+  MONTHLY: '/mês',
+  QUARTERLY: '/trimestre',
+  SEMIANNUALLY: '/semestre',
+  YEARLY: '/ano',
+};
+
+export const SUBSCRIPTION_STATUS: Record<SubscriptionStatus, { label: string; tone: 'gray' | 'blue' | 'green' | 'yellow' | 'red' }> = {
+  NONE: { label: 'Sem assinatura', tone: 'gray' },
+  PENDING: { label: 'Aguardando pagamento', tone: 'yellow' },
+  ACTIVE: { label: 'Ativa', tone: 'green' },
+  OVERDUE: { label: 'Em atraso', tone: 'red' },
+  SUSPENDED: { label: 'Suspensa', tone: 'red' },
+  CANCELLED: { label: 'Cancelada', tone: 'gray' },
+};

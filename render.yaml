@@ -73,3 +73,15 @@ services:
         value: openai/gpt-oss-120b
       - key: AI_API_URL
         value: https://api.groq.com/openai/v1/chat/completions
+      # Assinatura dos profissionais (Asaas). Comece no sandbox; troque URL e chave para produção depois.
+      - key: ASAAS_API_URL
+        value: https://api-sandbox.asaas.com/v3
+      - key: ASAAS_API_KEY
+        sync: false
+      - key: ASAAS_WEBHOOK_TOKEN
+        sync: false
+      # Deixe "false" até configurar o Asaas; com "true", quem não paga sai das buscas
+      - key: SUBSCRIPTION_REQUIRED
+        value: "false"
+      - key: SUBSCRIPTION_GRACE_DAYS
+        value: "3"

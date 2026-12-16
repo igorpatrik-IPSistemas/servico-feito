@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Alert, Avatar, Button, EmptyState, Modal, Pagination, Spinner, TextareaField } from '../components/ui';
+import { Alert, Avatar, Badge, Button, EmptyState, InputField, Modal, Pagination, Spinner, TextareaField } from '../components/ui';
 import { api, qs } from '../lib/api';
-import { formatDate } from '../lib/format';
+import { formatDate, SUBSCRIPTION_STATUS } from '../lib/format';
 import { useDocumentTitle, useFetch } from '../lib/hooks';
 import { Link, useRouter } from '../lib/router';
-import type { Paginated, ProfessionalStatus } from '../lib/types';
+import type { Paginated, ProfessionalStatus, SubscriptionStatus } from '../lib/types';
 import { StatusBadge } from './ProfessionalArea';
 
 interface Row {
@@ -13,6 +13,8 @@ interface Row {
   profession: string;
   status: ProfessionalStatus;
   statusReason: string | null;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionActiveUntil: string | null;
   createdAt: string;
   baseCity: { name: string; state: { uf: string } } | null;
   user: { id: string; name: string; email: string; phone: string | null; status: string; avatarUrl: string | null };
@@ -61,6 +63,9 @@ export default function AdminProfessionals() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [granting, setGranting] = useState<Row | null>(null);
+  const [grantUntil, setGrantUntil] = useState('');
+  const [grantReason, setGrantReason] = useState('');
 
   const { data, error, loading, reload } = useFetch(
     () => api.get<Paginated<Row>>(`/admin/professionals${qs({ status: status === 'ALL' ? undefined : status, q, page, pageSize: 20 })}`),
@@ -77,6 +82,30 @@ export default function AdminProfessionals() {
       setMsg({ kind: 'success', text: `${row.user.name}: ${ACTIONS[action].label.toLowerCase()} — feito.` });
       setPending(null);
       setReason('');
+      await reload();
+    } catch (err) {
+      setMsg({ kind: 'error', text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openGrant = (row: Row) => {
+    const base = row.subscriptionActiveUntil && new Date(row.subscriptionActiveUntil) > new Date() ? new Date(row.subscriptionActiveUntil) : new Date();
+    base.setDate(base.getDate() + 30);
+    setGrantUntil(base.toISOString().slice(0, 10));
+    setGrantReason('');
+    setGranting(row);
+  };
+
+  const grant = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!granting || !grantUntil || !grantReason.trim()) return;
+    setBusy(true);
+    try {
+      await api.post(`/admin/professionals/${granting.id}/subscription/grant`, { until: grantUntil, reason: grantReason.trim() });
+      setMsg({ kind: 'success', text: `${granting.user.name}: perfil liberado até ${new Date(`${grantUntil}T12:00:00`).toLocaleDateString('pt-BR')}.` });
+      setGranting(null);
       await reload();
     } catch (err) {
       setMsg({ kind: 'error', text: (err as Error).message });
@@ -132,6 +161,7 @@ export default function AdminProfessionals() {
                 <th>Atuação</th>
                 <th>Cidade</th>
                 <th>Status</th>
+                <th>Assinatura</th>
                 <th>Cadastro</th>
                 <th aria-label="Ações" />
               </tr>
@@ -157,6 +187,9 @@ export default function AdminProfessionals() {
                     <StatusBadge status={row.status} />
                     {row.statusReason && <div className="muted small">{row.statusReason}</div>}
                   </td>
+                  <td>
+                    <SubscriptionCell row={row} />
+                  </td>
                   <td className="nowrap">{formatDate(row.createdAt)}</td>
                   <td>
                     <div className="row-actions">
@@ -171,6 +204,11 @@ export default function AdminProfessionals() {
                           {ACTIONS[a].label}
                         </Button>
                       ))}
+                      {row.status === 'APPROVED' && (
+                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => openGrant(row)}>
+                          Liberar acesso
+                        </Button>
+                      )}
                       {row.status === 'APPROVED' && (
                         <Link to={`/profissional/${row.slug}`} target="_blank" className="btn btn-ghost btn-sm">
                           Ver perfil
@@ -206,6 +244,38 @@ export default function AdminProfessionals() {
           </div>
         </form>
       </Modal>
+
+      <Modal open={!!granting} title={granting ? `Liberar acesso: ${granting.user.name}` : ''} onClose={() => setGranting(null)}>
+        <form onSubmit={grant} className="stack">
+          <p className="muted small">O perfil fica ativo até a data escolhida, sem cobrança. Use para cortesia, período de teste ou pagamento recebido por fora do Asaas.</p>
+          <InputField label="Liberado até" type="date" value={grantUntil} onChange={(e) => setGrantUntil(e.target.value)} />
+          <TextareaField label="Motivo" rows={2} maxLength={300} value={grantReason} hint="Fica registrado na auditoria." onChange={(e) => setGrantReason(e.target.value)} />
+          <div className="form-actions">
+            <Button type="button" variant="secondary" onClick={() => setGranting(null)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="success" loading={busy} disabled={!grantUntil || !grantReason.trim()}>
+              Liberar
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
+  );
+}
+
+function SubscriptionCell({ row }: { row: Row }) {
+  const active = !!row.subscriptionActiveUntil && new Date(row.subscriptionActiveUntil) > new Date();
+  const status: SubscriptionStatus = row.subscriptionStatus === 'ACTIVE' && !active ? 'OVERDUE' : row.subscriptionStatus;
+  const info = SUBSCRIPTION_STATUS[status];
+  return (
+    <>
+      <Badge tone={info.tone}>{info.label}</Badge>
+      {row.subscriptionActiveUntil && (
+        <div className="muted small nowrap">
+          {active ? 'até' : 'venceu'} {formatDate(row.subscriptionActiveUntil)}
+        </div>
+      )}
+    </>
   );
 }
