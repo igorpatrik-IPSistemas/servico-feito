@@ -279,7 +279,7 @@ export class AssistantService {
     ].join('\n');
   }
 
-  private async complete(messages: ChatMessage[], forceAnswer: boolean, retried = false) {
+  private async complete(messages: ChatMessage[], forceAnswer: boolean, retried = false): Promise<CompletionResponse['choices'][number]['message']> {
     const body: Record<string, unknown> = {
       model: this.model,
       messages,
