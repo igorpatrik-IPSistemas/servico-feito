@@ -217,7 +217,7 @@ export interface PublicReview {
 // ---------------------------------------------------------------------------
 
 export type BillingCycle = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'YEARLY';
-export type SubscriptionStatus = 'NONE' | 'PENDING' | 'ACTIVE' | 'OVERDUE' | 'SUSPENDED' | 'CANCELLED';
+export type SubscriptionStatus = 'NONE' | 'TRIAL' | 'PENDING' | 'ACTIVE' | 'OVERDUE' | 'SUSPENDED' | 'CANCELLED';
 
 export interface SubscriptionPlan {
   id: number;
@@ -225,6 +225,8 @@ export interface SubscriptionPlan {
   description: string | null;
   priceCents: number;
   cycle: BillingCycle;
+  /** Plano de teste grátis (preço 0): dias liberados */
+  trialDays: number | null;
 }
 
 export interface SubscriptionPaymentRow {
@@ -244,6 +246,8 @@ export interface MySubscription {
   active: boolean;
   status: SubscriptionStatus;
   activeUntil: string | null;
+  trialAvailable: boolean;
+  trialUsedAt: string | null;
   subscription: {
     id: string;
     status: SubscriptionStatus;

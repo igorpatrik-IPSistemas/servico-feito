@@ -101,3 +101,23 @@ export function firstDueDate(currentActiveUntil: Date | string | null | undefine
 
 /** Valor em reais (Asaas) → centavos */
 export const toCents = (value: number) => Math.round(Number(value) * 100);
+
+/**
+ * Fim do teste grátis: fim do dia (Fortaleza) de hoje + N dias, mais a tolerância.
+ * Assim o 1º vencimento do plano pago (firstDueDate) cai exatamente no último dia do teste.
+ * Se o profissional já estiver ativo, os dias do teste somam ao período atual.
+ */
+export function trialActiveUntil(days: number, currentActiveUntil?: Date | string | null, now = new Date()): Date {
+  const grace = graceDays();
+  let startDay = todayBR(now);
+  if (isActive(currentActiveUntil, now)) {
+    startDay = dateBR(new Date(new Date(currentActiveUntil!).getTime() - grace * DAY));
+  }
+  const end = new Date(`${startDay}T23:59:59-03:00`);
+  return new Date(end.getTime() + (days + grace) * DAY);
+}
+
+/** Vencimento seguinte a uma cobrança paga (AAAA-MM-DD). */
+export function nextCycleDueDate(dueDate: string, cycle: Cycle): string {
+  return addMonths(new Date(`${dueDate.slice(0, 10)}T12:00:00Z`), MONTHS_BY_CYCLE[cycle] ?? 1).toISOString().slice(0, 10);
+}

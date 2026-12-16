@@ -40,11 +40,14 @@ import { AsaasClient, AsaasError, AsaasPayment } from './asaas.client';
 import {
   computeActiveUntil,
   CYCLE_LABEL,
+  graceDays,
   firstDueDate,
   isActive,
+  nextCycleDueDate,
   subscriptionRequired,
   toCents,
   toDbDate,
+  trialActiveUntil,
 } from './subscription.util';
 
 // -----------------------------------------------------------------------------
@@ -75,6 +78,7 @@ const OPEN_PAYMENT = ['PENDING', 'OVERDUE'];
 const PAID_EVENTS = ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED'];
 const REVERSAL_EVENTS = ['PAYMENT_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE'];
 const LIVE = { not: SubscriptionStatus.CANCELLED };
+const graceMs = () => graceDays() * 86_400_000;
 
 interface AsaasWebhookBody {
   id?: string;
@@ -101,7 +105,7 @@ export class SubscriptionsService {
     return this.prisma.subscriptionPlan.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { priceCents: 'asc' }],
-      select: { id: true, name: true, description: true, priceCents: true, cycle: true },
+      select: { id: true, name: true, description: true, priceCents: true, cycle: true, trialDays: true },
     });
   }
 
@@ -112,6 +116,8 @@ export class SubscriptionsService {
       select: {
         subscriptionStatus: true,
         subscriptionActiveUntil: true,
+        trialUsedAt: true,
+        _count: { select: { subscriptions: true } },
         subscriptions: {
           where: { status: LIVE },
           orderBy: { createdAt: 'desc' },
@@ -145,14 +151,19 @@ export class SubscriptionsService {
 
     const active = isActive(pro.subscriptionActiveUntil);
     const open = pro.subscriptionPayments.find((p) => OPEN_PAYMENT.includes(p.status));
+    let status: SubscriptionStatus = pro.subscriptionStatus;
+    if (!active && (status === SubscriptionStatus.ACTIVE)) status = SubscriptionStatus.OVERDUE;
+    if (!active && status === SubscriptionStatus.TRIAL) status = SubscriptionStatus.NONE; // teste encerrado
     return {
       required: subscriptionRequired(),
       configured: this.asaas.configured,
       sandbox: this.asaas.configured && this.asaas.isSandbox,
       active,
-      // "ACTIVE" com o prazo vencido aparece como atrasado
-      status: pro.subscriptionStatus === SubscriptionStatus.ACTIVE && !active ? SubscriptionStatus.OVERDUE : pro.subscriptionStatus,
+      status,
       activeUntil: pro.subscriptionActiveUntil,
+      // Teste grátis: só para quem nunca usou e nunca assinou um plano pago
+      trialAvailable: !pro.trialUsedAt && pro._count.subscriptions === 0,
+      trialUsedAt: pro.trialUsedAt,
       subscription: pro.subscriptions[0] ?? null,
       openInvoiceUrl: open?.invoiceUrl ?? null,
       payments: pro.subscriptionPayments,
@@ -163,6 +174,7 @@ export class SubscriptionsService {
   async subscribe(user: AuthUser, dto: SubscribeDto, meta: RequestMeta) {
     const plan = await this.prisma.subscriptionPlan.findFirst({ where: { id: dto.planId, isActive: true } });
     if (!plan) throw new BadRequestException('Plano não encontrado.');
+    if (plan.priceCents === 0) return this.startTrial(user, plan, meta);
 
     const pro = await this.prisma.professional.findUnique({
       where: { id: user.professionalId! },
@@ -269,6 +281,52 @@ export class SubscriptionsService {
     } catch (e) {
       throw this.translate(e);
     }
+  }
+
+  /** Teste grátis: libera o perfil por N dias, sem cobrança. Uma vez por profissional. */
+  private async startTrial(user: AuthUser, plan: { id: number; name: string; trialDays: number | null }, meta: RequestMeta) {
+    const days = plan.trialDays ?? 0;
+    if (days < 1) throw new BadRequestException('Plano de teste mal configurado.');
+
+    const pro = await this.prisma.professional.findUnique({
+      where: { id: user.professionalId! },
+      select: {
+        id: true,
+        trialUsedAt: true,
+        subscriptionActiveUntil: true,
+        _count: { select: { subscriptions: true } },
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+    if (!pro) throw new NotFoundException('Perfil profissional não encontrado.');
+    if (pro.trialUsedAt || pro._count.subscriptions > 0) {
+      throw new BadRequestException('O teste grátis só pode ser usado uma vez, antes da primeira assinatura.');
+    }
+
+    const until = trialActiveUntil(days, pro.subscriptionActiveUntil);
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      // Condicional: evita usar o teste duas vezes com dois cliques ao mesmo tempo
+      const res = await tx.professional.updateMany({
+        where: { id: pro.id, trialUsedAt: null },
+        data: { trialUsedAt: now, subscriptionActiveUntil: until, subscriptionStatus: SubscriptionStatus.TRIAL },
+      });
+      if (res.count === 0) throw new BadRequestException('O teste grátis já foi usado.');
+      const shown = new Date(until.getTime() - graceMs()).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' });
+      await this.notifications.create(
+        pro.user.id,
+        NotificationType.SUBSCRIPTION_ACTIVATED,
+        'Teste grátis ativado',
+        `Seu perfil está liberado por ${days} dias, até ${shown}. Antes disso, escolha um plano para continuar.`,
+        undefined,
+        tx,
+      );
+      await this.audit.log(
+        { actorId: user.id, actorRole: user.role, action: 'SUBSCRIPTION_TRIAL_STARTED', entityType: 'Professional', entityId: pro.id, after: { plan: plan.name, days, activeUntil: until }, meta },
+        tx,
+      );
+    });
+    return { ok: true, trial: true, invoiceUrl: null, activeUntil: until };
   }
 
   /** Cancela a renovação. O perfil continua ativo até o fim do período pago. */
@@ -420,7 +478,12 @@ export class SubscriptionsService {
           subscriptionStatus: isCurrent ? SubscriptionStatus.ACTIVE : undefined,
         },
       });
-      if (isCurrent) await tx.subscription.update({ where: { id: sub.id }, data: { status: SubscriptionStatus.ACTIVE } });
+      if (isCurrent) {
+        await tx.subscription.update({
+          where: { id: sub.id },
+          data: { status: SubscriptionStatus.ACTIVE, nextDueDate: toDbDate(nextCycleDueDate(payment.dueDate, sub.cycle)) },
+        });
+      }
 
       const until = activeUntil.toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' });
       const msg = `Recebemos o pagamento da sua assinatura. Seu perfil está ativo até ${until}.`;

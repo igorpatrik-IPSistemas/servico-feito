@@ -266,7 +266,8 @@ export default function AdminProfessionals() {
 
 function SubscriptionCell({ row }: { row: Row }) {
   const active = !!row.subscriptionActiveUntil && new Date(row.subscriptionActiveUntil) > new Date();
-  const status: SubscriptionStatus = row.subscriptionStatus === 'ACTIVE' && !active ? 'OVERDUE' : row.subscriptionStatus;
+  const status: SubscriptionStatus =
+    row.subscriptionStatus === 'ACTIVE' && !active ? 'OVERDUE' : row.subscriptionStatus === 'TRIAL' && !active ? 'NONE' : row.subscriptionStatus;
   const info = SUBSCRIPTION_STATUS[status];
   return (
     <>

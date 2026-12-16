@@ -31,3 +31,13 @@ test('auxiliares', () => {
   assert.equal(isActive(new Date(Date.now() + 1000)), true);
   assert.equal(isActive(null), false);
 });
+
+test('teste grátis: 30 dias + tolerância, e o 1º vencimento pago cai no fim do teste', async () => {
+  const { trialActiveUntil, nextCycleDueDate } = await import('../src/subscriptions/subscription.util');
+  process.env.SUBSCRIPTION_GRACE_DAYS = '3';
+  const now = new Date('2026-12-16T19:30:00Z'); // 16/12 16:30 em Fortaleza
+  const until = trialActiveUntil(30, null, now);
+  assert.equal(until.toISOString(), '2027-01-19T02:59:59.000Z');
+  assert.equal(firstDueDate(until, now), '2027-01-15');
+  assert.equal(nextCycleDueDate('2027-01-31', 'MONTHLY'), '2027-02-28');
+});
